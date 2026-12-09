@@ -1,0 +1,567 @@
+{
+  "_help": "Edit this file for your company. 'bilingual_prompt' = one natural Darija sentence with French words kept in Latin script (teaches the decoder the style). 'hotwords' = French technical terms you expect (product names, acronyms, jargon). 'corrections' = Arabic-script spellings the model may produce for a French word -> replaced by the Latin word. Keep prompt + hotwords short: Whisper only reads ~220 tokens of context.",
+  "bilingual_prompt": "اليوم عندنا réunion على le projet، لازم نديرو la mise à jour تاع le serveur ونبعثو le rapport لل client.",
+  "hotwords": [
+    "réunion",
+    "projet",
+    "serveur",
+    "base de données",
+    "application",
+    "mise à jour",
+    "déploiement",
+    "rapport",
+    "facture",
+    "devis",
+    "client",
+    "fournisseur",
+    "planning",
+    "budget",
+    "réseau",
+    "maintenance",
+    "logiciel",
+    "validation",
+    "livraison",
+    "commande",
+    "stock",
+    "délai",
+    "chiffre d'affaires",
+    "cahier des charges",
+    "ressources humaines"
+  ],
+  "corrections": [
+    {
+      "latin": "réunion",
+      "arabic": [
+        "رينيون",
+        "ريونيون",
+        "ريينيون",
+        "رينيو",
+        "رينيونش",
+        "رينيونة",
+        "ريونيونش"
+      ]
+    },
+    {
+      "latin": "serveur",
+      "arabic": [
+        "سيرفور",
+        "سارفور",
+        "سيرفر",
+        "سرفور",
+        "سرفير",
+        "سيرفير",
+        "سرڤر",
+        "سيرڤور"
+      ]
+    },
+    {
+      "latin": "base de données",
+      "arabic": [
+        "باز دو دوني",
+        "باز دي دوني",
+        "باز دودوني",
+        "باز ددوني"
+      ]
+    },
+    {
+      "latin": "application",
+      "arabic": [
+        "لابليكاسيون",
+        "ابليكاسيون",
+        "أبليكاسيون",
+        "لبليكاسيون",
+        "أپليكاسيون"
+      ]
+    },
+    {
+      "latin": "projet",
+      "arabic": [
+        "بروجي",
+        "بروجيه",
+        "پروجي"
+      ]
+    },
+    {
+      "latin": "rapport",
+      "arabic": [
+        "رابور",
+        "رابورت",
+        "ريبورت",
+        "ربورت",
+        "رابوغ"
+      ]
+    },
+    {
+      "latin": "planning",
+      "arabic": [
+        "بلانينغ",
+        "بلانينج",
+        "بلانين"
+      ]
+    },
+    {
+      "latin": "facture",
+      "arabic": [
+        "فاكتور",
+        "فاكتورة",
+        "فكتورة"
+      ]
+    },
+    {
+      "latin": "client",
+      "arabic": [
+        "كليون",
+        "كليان",
+        "كلايون"
+      ]
+    },
+    {
+      "latin": "fournisseur",
+      "arabic": [
+        "فورنيسور",
+        "فورنيسير",
+        "فرنيسور"
+      ]
+    },
+    {
+      "latin": "maintenance",
+      "arabic": [
+        "مانتونونس",
+        "مونتونونس",
+        "مانتنانس",
+        "مونتنونس"
+      ]
+    },
+    {
+      "latin": "déploiement",
+      "arabic": [
+        "ديبلوامو",
+        "ديبلواموا",
+        "ديپلوامو"
+      ]
+    },
+    {
+      "latin": "mise à jour",
+      "arabic": [
+        "ميز آ جور",
+        "ميزاجور",
+        "ميز ا جور",
+        "ميزا جور"
+      ]
+    },
+    {
+      "latin": "réseau",
+      "arabic": [
+        "ريزو",
+        "ريزوو"
+      ]
+    },
+    {
+      "latin": "ordinateur",
+      "arabic": [
+        "أورديناتور",
+        "اورديناتور",
+        "لورديناتور"
+      ]
+    },
+    {
+      "latin": "logiciel",
+      "arabic": [
+        "لوجيسيال",
+        "لوجسيال",
+        "لوجيسيل"
+      ]
+    },
+    {
+      "latin": "devis",
+      "arabic": [
+        "دوفي",
+        "ديفي"
+      ]
+    },
+    {
+      "latin": "budget",
+      "arabic": [
+        "بيدجي",
+        "بيدجيه",
+        "بودجي"
+      ]
+    },
+    {
+      "latin": "dossier",
+      "arabic": [
+        "دوسي",
+        "دوسيي"
+      ]
+    },
+    {
+      "latin": "bureau",
+      "arabic": [
+        "بيرو",
+        "بيروو"
+      ]
+    },
+    {
+      "latin": "contrat",
+      "arabic": [
+        "كونترا",
+        "كنترا"
+      ]
+    },
+    {
+      "latin": "direction",
+      "arabic": [
+        "ديريكسيون",
+        "ديركسيون"
+      ]
+    },
+    {
+      "latin": "technicien",
+      "arabic": [
+        "تكنيسيان",
+        "تيكنيسيان"
+      ]
+    },
+    {
+      "latin": "ingénieur",
+      "arabic": [
+        "أنجينيور",
+        "انجينيور",
+        "إنجينيور"
+      ]
+    },
+    {
+      "latin": "problème",
+      "arabic": [
+        "بروبلام",
+        "بروبليم",
+        "بروبلم"
+      ]
+    },
+    {
+      "latin": "système",
+      "arabic": [
+        "سيستام",
+        "سيستيم"
+      ]
+    },
+    {
+      "latin": "validation",
+      "arabic": [
+        "فاليداسيون",
+        "فاليدسيون"
+      ]
+    },
+    {
+      "latin": "commande",
+      "arabic": [
+        "كوموند",
+        "كماند"
+      ]
+    },
+    {
+      "latin": "livraison",
+      "arabic": [
+        "ليفريزون",
+        "ليفرازون",
+        "ليڤريزون"
+      ]
+    },
+    {
+      "latin": "délai",
+      "arabic": [
+        "ديلي",
+        "ديلاي"
+      ]
+    },
+    {
+      "latin": "stock",
+      "arabic": [
+        "سطوك",
+        "ستوك"
+      ]
+    },
+    {
+      "latin": "formation",
+      "arabic": [
+        "فورماسيون",
+        "فرماسيون"
+      ]
+    },
+    {
+      "latin": "informatique",
+      "arabic": [
+        "أنفورماتيك",
+        "انفورماتيك",
+        "لانفورماتيك"
+      ]
+    },
+    {
+      "latin": "cahier des charges",
+      "arabic": [
+        "كايي دي شارج",
+        "كاهي دي شارج"
+      ]
+    },
+    {
+      "latin": "financement",
+      "arabic": [
+        "فينونسمون",
+        "فينانسمون",
+        "فينونس مون",
+        "فينس مون",
+        "فينونسمو"
+      ]
+    },
+    {
+      "latin": "compétences",
+      "arabic": [
+        "كومبيطونس",
+        "كومباتنس",
+        "كمبيتنس",
+        "كومبيتونس",
+        "كومبيتنس"
+      ]
+    },
+    {
+      "latin": "rentable",
+      "arabic": [
+        "رونتابل",
+        "رونطابل",
+        "رانتابل"
+      ]
+    },
+    {
+      "latin": "entrepreneur",
+      "arabic": [
+        "اونتربرونور",
+        "اونترپرونور",
+        "انتربرونور",
+        "أونتروبرونور"
+      ]
+    },
+    {
+      "latin": "entreprise",
+      "arabic": [
+        "اونتربريز",
+        "اونترپريز",
+        "انتربريز",
+        "لونتربريز"
+      ]
+    },
+    {
+      "latin": "organisation",
+      "arabic": [
+        "اورغانيزاسيون",
+        "أورغانيزاسيون",
+        "ارغانيزاسيون"
+      ]
+    },
+    {
+      "latin": "expérience",
+      "arabic": [
+        "اكسبيريونس",
+        "اكسبيرونس",
+        "اكسبيريانس"
+      ]
+    },
+    {
+      "latin": "écosystème",
+      "arabic": [
+        "زيكوسستيم",
+        "زيكوسيستيم",
+        "ايكوسيستام",
+        "ايكوسيستيم",
+        "اكو سيستان"
+      ]
+    },
+    {
+      "latin": "levée de fonds",
+      "arabic": [
+        "لوڤي د فون",
+        "لوفي د فون",
+        "لوڤي دو فون",
+        "لوفي دو فون"
+      ]
+    },
+    {
+      "latin": "business angel",
+      "arabic": [
+        "بيزنس انجلز",
+        "بيزنس انجل",
+        "بزنس انجل",
+        "بيزنس أنجل"
+      ]
+    },
+    {
+      "latin": "business",
+      "arabic": [
+        "بيزنس",
+        "بزنس",
+        "بزيناس"
+      ]
+    },
+    {
+      "latin": "startup",
+      "arabic": [
+        "ستارت اب",
+        "ستارتاب",
+        "ستارت اوب",
+        "ستارتوب"
+      ]
+    },
+    {
+      "latin": "digital",
+      "arabic": [
+        "ديجيتال",
+        "ديجيطال"
+      ]
+    },
+    {
+      "latin": "agences",
+      "arabic": [
+        "زاجونس",
+        "لاجونس",
+        "اجونس"
+      ]
+    },
+    {
+      "latin": "vidéo",
+      "arabic": [
+        "بيديو",
+        "ڤيديو"
+      ]
+    },
+    {
+      "latin": "titre",
+      "arabic": [
+        "تيتر",
+        "تيترو"
+      ]
+    },
+    {
+      "latin": "niveau",
+      "arabic": [
+        "نيفو",
+        "نيڤو"
+      ]
+    },
+    {
+      "latin": "page web",
+      "arabic": [
+        "باج واب",
+        "باج ويب",
+        "باج وب"
+      ]
+    },
+    {
+      "latin": "navigateur",
+      "arabic": [
+        "نافيڨاتور",
+        "نافيغاتور",
+        "نافيقاتور",
+        "نافيجاتور",
+        "ناڤيڨاتور",
+        "ناڤيداتور",
+        "نافيداتور",
+        "نافغاتر",
+        "نافيغاتر"
+      ]
+    },
+    {
+      "latin": "premier",
+      "arabic": [
+        "برومي",
+        "بروميي",
+        "پرومي"
+      ]
+    },
+    {
+      "latin": "deuxième",
+      "arabic": [
+        "دوزيام",
+        "دوزيم"
+      ]
+    },
+    {
+      "latin": "troisième",
+      "arabic": [
+        "طروازيام",
+        "تروازيام"
+      ]
+    },
+    {
+      "latin": "dernier",
+      "arabic": [
+        "درني",
+        "ديرني"
+      ]
+    },
+    {
+      "latin": "balise",
+      "arabic": [
+        "باليز",
+        "باليزة"
+      ]
+    },
+    {
+      "latin": "code",
+      "arabic": [
+        "كود"
+      ]
+    },
+    {
+      "latin": "site web",
+      "arabic": [
+        "سيت واب",
+        "سيت ويب"
+      ]
+    },
+    {
+      "latin": "fichier",
+      "arabic": [
+        "فيشي",
+        "فيشيي"
+      ]
+    },
+    {
+      "latin": "email",
+      "arabic": [
+        "ايمايل",
+        "إيمايل"
+      ]
+    },
+    {
+      "latin": "mot de passe",
+      "arabic": [
+        "مو دو باس",
+        "مودوباس",
+        "مو د باس"
+      ]
+    },
+    {
+      "latin": "paragraphe",
+      "arabic": [
+        "باراغراف",
+        "باراڨراف",
+        "پاراغراف"
+      ]
+    },
+    {
+      "latin": "anglais",
+      "arabic": [
+        "انڨلي",
+        "انغلي",
+        "أنغلي"
+      ]
+    },
+    {
+      "latin": "conseil",
+      "arabic": [
+        "كونسيي",
+        "كونسيئي",
+        "كونساي"
+      ]
+    }
+  ]
+}

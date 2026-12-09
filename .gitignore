@@ -1,0 +1,38 @@
+# ---- Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# ---- Large files: models, datasets, builds (GitHub refuses files over 100 MB).
+# The models are shared separately: see README, "Models".
+models/
+data/
+dist/
+outputs/
+*.gguf
+*.safetensors
+*.bin
+*.part
+*.chunks.json
+*.zip
+
+# ---- Recordings and per-machine data (private: never push them)
+library/
+jobs/
+config/settings.json
+config/glossary_suggestions.json
+
+# ---- Certificates and secrets
+*.pem
+*.key
+.env
+
+# ---- OS / editors / logs
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log

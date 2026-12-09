@@ -1,0 +1,18 @@
+# Inference only, for servers / VMs. No PyTorch needed. Python 3.10 - 3.12.
+# Versions below are the ones tested on 2026-12-06.
+faster-whisper==1.2.1
+ctranslate2==4.9.1
+av==16.1.0            # PyAV 17+ removed an argument faster-whisper 1.2.1 still uses
+fastapi==0.165.1      # the web server (app.py) and its page (web/)
+uvicorn==0.55.0
+python-multipart==0.0.34
+soundfile==0.14.0
+httpx
+huggingface_hub       # used by darija_stt.fast_download (model download)
+yt-dlp                # only needed for YouTube links
+jiwer                 # only for evaluate.py (accuracy tests)
+llama-cpp-python==0.3.19   # French summaries (CPU). Prebuilt wheels:
+                           #   --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+
+# GPU servers only (NVIDIA driver >= 525, CUDA 12 runtime). Install these too:
+#   pip install nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"

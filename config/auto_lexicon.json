@@ -1,0 +1,1351 @@
+{
+ "note": "Built by build_lexicon.py from CAFE (human transcripts vs model output). Applied after config/glossary.json; company entries win.",
+ "test_podcasts_excluded": false,
+ "corrections": [
+  {
+   "latin": "access",
+   "arabic": [
+    "اكسيس"
+   ]
+  },
+  {
+   "latin": "accès",
+   "arabic": [
+    "اكسي"
+   ]
+  },
+  {
+   "latin": "accès la majorité",
+   "arabic": [
+    "اكسي للماشوره",
+    "اكسير للمشوره",
+    "اكسيل لامجوره",
+    "اكسيل لما يجورد"
+   ]
+  },
+  {
+   "latin": "added value",
+   "arabic": [
+    "الادد فاليو"
+   ]
+  },
+  {
+   "latin": "adn",
+   "arabic": [
+    "الارديان",
+    "الديان",
+    "لديان"
+   ]
+  },
+  {
+   "latin": "americans",
+   "arabic": [
+    "الامريكانز"
+   ]
+  },
+  {
+   "latin": "anglophone",
+   "arabic": [
+    "انغلوفوني"
+   ]
+  },
+  {
+   "latin": "apple",
+   "arabic": [
+    "ابل"
+   ]
+  },
+  {
+   "latin": "au moin",
+   "arabic": [
+    "امون"
+   ]
+  },
+  {
+   "latin": "audio books",
+   "arabic": [
+    "الاوديو بيكس"
+   ]
+  },
+  {
+   "latin": "autre chose",
+   "arabic": [
+    "اوتشوز"
+   ]
+  },
+  {
+   "latin": "bac",
+   "arabic": [
+    "البايك",
+    "لباك"
+   ]
+  },
+  {
+   "latin": "bandwidth",
+   "arabic": [
+    "البندوث"
+   ]
+  },
+  {
+   "latin": "batterie",
+   "arabic": [
+    "الباتري",
+    "الباطري"
+   ]
+  },
+  {
+   "latin": "biensur",
+   "arabic": [
+    "بيانسور"
+   ]
+  },
+  {
+   "latin": "bloque",
+   "arabic": [
+    "بلوك"
+   ]
+  },
+  {
+   "latin": "bon",
+   "arabic": [
+    "بوان",
+    "بون"
+   ]
+  },
+  {
+   "latin": "bourse",
+   "arabic": [
+    "بورس"
+   ]
+  },
+  {
+   "latin": "branchée",
+   "arabic": [
+    "برانشي"
+   ]
+  },
+  {
+   "latin": "brand loyalty loyalty",
+   "arabic": [
+    "براند لويلتي"
+   ]
+  },
+  {
+   "latin": "budjet",
+   "arabic": [
+    "البدجت"
+   ]
+  },
+  {
+   "latin": "bus",
+   "arabic": [
+    "بليس"
+   ]
+  },
+  {
+   "latin": "but",
+   "arabic": [
+    "البيت"
+   ]
+  },
+  {
+   "latin": "buzz",
+   "arabic": [
+    "الباز",
+    "البازو"
+   ]
+  },
+  {
+   "latin": "by",
+   "arabic": [
+    "و بي"
+   ]
+  },
+  {
+   "latin": "c'est que",
+   "arabic": [
+    "سيكون",
+    "كسرات",
+    "كسرت"
+   ]
+  },
+  {
+   "latin": "cancer",
+   "arabic": [
+    "الكنسير"
+   ]
+  },
+  {
+   "latin": "candidature",
+   "arabic": [
+    "فوندداتور",
+    "فونديداتور",
+    "كونديداتور"
+   ]
+  },
+  {
+   "latin": "champion",
+   "arabic": [
+    "شامبيون"
+   ]
+  },
+  {
+   "latin": "circle",
+   "arabic": [
+    "السركل",
+    "السيركل"
+   ]
+  },
+  {
+   "latin": "clip agency",
+   "arabic": [
+    "كليب ايجنسي"
+   ]
+  },
+  {
+   "latin": "cluster",
+   "arabic": [
+    "الكلاستر",
+    "كلاستر",
+    "كلستر",
+    "كلسطر"
+   ]
+  },
+  {
+   "latin": "commission",
+   "arabic": [
+    "كوميشن"
+   ]
+  },
+  {
+   "latin": "competition",
+   "arabic": [
+    "الكمبيتسيون",
+    "الكمبيتشن",
+    "الكمبيتيسون",
+    "الكمبيتيشون"
+   ]
+  },
+  {
+   "latin": "compétition",
+   "arabic": [
+    "الكمبيتيزيون"
+   ]
+  },
+  {
+   "latin": "congé",
+   "arabic": [
+    "الكونجين",
+    "كونجين"
+   ]
+  },
+  {
+   "latin": "coworking space",
+   "arabic": [
+    "كووركين سبيس"
+   ]
+  },
+  {
+   "latin": "d'accord",
+   "arabic": [
+    "دكور"
+   ]
+  },
+  {
+   "latin": "de",
+   "arabic": [
+    "دو"
+   ]
+  },
+  {
+   "latin": "decor",
+   "arabic": [
+    "الدقور",
+    "الدكور"
+   ]
+  },
+  {
+   "latin": "dentiste",
+   "arabic": [
+    "الدونتيست",
+    "دونتيست"
+   ]
+  },
+  {
+   "latin": "des bandes passante",
+   "arabic": [
+    "بوند باسونت"
+   ]
+  },
+  {
+   "latin": "des formules mathématique",
+   "arabic": [
+    "deformي الماتيماتيك"
+   ]
+  },
+  {
+   "latin": "des modules",
+   "arabic": [
+    "ديمودول",
+    "ديموديل",
+    "ديموديول"
+   ]
+  },
+  {
+   "latin": "diplome",
+   "arabic": [
+    "الدبلوم",
+    "ديبلوم"
+   ]
+  },
+  {
+   "latin": "domaine",
+   "arabic": [
+    "الدومان"
+   ]
+  },
+  {
+   "latin": "donc",
+   "arabic": [
+    "دك",
+    "دون كان"
+   ]
+  },
+  {
+   "latin": "double canon",
+   "arabic": [
+    "دوبكانو"
+   ]
+  },
+  {
+   "latin": "début",
+   "arabic": [
+    "الدباء",
+    "الدبي",
+    "خدي باه"
+   ]
+  },
+  {
+   "latin": "déja",
+   "arabic": [
+    "دجا",
+    "دي جاء",
+    "دي جاب",
+    "دي جانا",
+    "ديج",
+    "ديجا",
+    "ديجاء",
+    "ديجي",
+    "ودجا",
+    "وديجا"
+   ]
+  },
+  {
+   "latin": "eco system",
+   "arabic": [
+    "الاكوسيستمران",
+    "الايكوسيستمراني"
+   ]
+  },
+  {
+   "latin": "elon musk c'est",
+   "arabic": [
+    "الموسكسي",
+    "ينا موسكسي",
+    "يونو موسكسي"
+   ]
+  },
+  {
+   "latin": "enza",
+   "arabic": [
+    "انزا"
+   ]
+  },
+  {
+   "latin": "es que",
+   "arabic": [
+    "اسكر"
+   ]
+  },
+  {
+   "latin": "essay",
+   "arabic": [
+    "اساي",
+    "ايساي"
+   ]
+  },
+  {
+   "latin": "est ce que",
+   "arabic": [
+    "اسك",
+    "اسكراك",
+    "اسكي"
+   ]
+  },
+  {
+   "latin": "euh les eleves",
+   "arabic": [
+    "يحليل"
+   ]
+  },
+  {
+   "latin": "film",
+   "arabic": [
+    "فيلم"
+   ]
+  },
+  {
+   "latin": "finalement",
+   "arabic": [
+    "فنالما"
+   ]
+  },
+  {
+   "latin": "font forge",
+   "arabic": [
+    "فونت فورش"
+   ]
+  },
+  {
+   "latin": "format",
+   "arabic": [
+    "الفورمات"
+   ]
+  },
+  {
+   "latin": "graphs",
+   "arabic": [
+    "غرافس"
+   ]
+  },
+  {
+   "latin": "hackathon",
+   "arabic": [
+    "هاكاتون"
+   ]
+  },
+  {
+   "latin": "hardware",
+   "arabic": [
+    "هاردوير"
+   ]
+  },
+  {
+   "latin": "hedge fonts",
+   "arabic": [
+    "الهدج فندس",
+    "الهيدج فوندس"
+   ]
+  },
+  {
+   "latin": "hobby",
+   "arabic": [
+    "هوبي"
+   ]
+  },
+  {
+   "latin": "honnete",
+   "arabic": [
+    "اونت"
+   ]
+  },
+  {
+   "latin": "hotel",
+   "arabic": [
+    "للوتيل"
+   ]
+  },
+  {
+   "latin": "i don't care",
+   "arabic": [
+    "ايضا كار"
+   ]
+  },
+  {
+   "latin": "internet yahoo",
+   "arabic": [
+    "انترنات ياهو",
+    "انترنت يهو"
+   ]
+  },
+  {
+   "latin": "interviews",
+   "arabic": [
+    "انتروبيز"
+   ]
+  },
+  {
+   "latin": "is it bug",
+   "arabic": [
+    "سؤال تاك"
+   ]
+  },
+  {
+   "latin": "je me déplace",
+   "arabic": [
+    "يجمند بلاس"
+   ]
+  },
+  {
+   "latin": "je sais",
+   "arabic": [
+    "جسي"
+   ]
+  },
+  {
+   "latin": "je sais pas",
+   "arabic": [
+    "سيپا"
+   ]
+  },
+  {
+   "latin": "justement",
+   "arabic": [
+    "جستما"
+   ]
+  },
+  {
+   "latin": "l'asie",
+   "arabic": [
+    "الزي",
+    "لازي"
+   ]
+  },
+  {
+   "latin": "l'audio",
+   "arabic": [
+    "الوديو",
+    "لوديو"
+   ]
+  },
+  {
+   "latin": "l'encadrement",
+   "arabic": [
+    "والله ننقدرون"
+   ]
+  },
+  {
+   "latin": "l'ensag",
+   "arabic": [
+    "لانساق"
+   ]
+  },
+  {
+   "latin": "l'extension",
+   "arabic": [
+    "لانساوليك سانسان"
+   ]
+  },
+  {
+   "latin": "l'hotel",
+   "arabic": [
+    "للوتال"
+   ]
+  },
+  {
+   "latin": "l'intelligence",
+   "arabic": [
+    "الانتليجence",
+    "الانتليجence عن",
+    "الانتليجيون ساع"
+   ]
+  },
+  {
+   "latin": "l'unicode",
+   "arabic": [
+    "لنضيف",
+    "ليني كود"
+   ]
+  },
+  {
+   "latin": "l'unité",
+   "arabic": [
+    "ان ياتي"
+   ]
+  },
+  {
+   "latin": "l'équipe",
+   "arabic": [
+    "لي كيب"
+   ]
+  },
+  {
+   "latin": "la démocratisation",
+   "arabic": [
+    "لديمقراطيه"
+   ]
+  },
+  {
+   "latin": "la monilogie",
+   "arabic": [
+    "اليمينولوجي"
+   ]
+  },
+  {
+   "latin": "la sauce",
+   "arabic": [
+    "الالصوس"
+   ]
+  },
+  {
+   "latin": "la spéculation",
+   "arabic": [
+    "لا سبيكولاتي",
+    "لا سبيكولاشون"
+   ]
+  },
+  {
+   "latin": "la virologie",
+   "arabic": [
+    "اليرولوجي",
+    "يورولوجيا"
+   ]
+  },
+  {
+   "latin": "lau",
+   "arabic": [
+    "الايو"
+   ]
+  },
+  {
+   "latin": "le",
+   "arabic": [
+    "الو"
+   ]
+  },
+  {
+   "latin": "le cycle",
+   "arabic": [
+    "اللوسيكل"
+   ]
+  },
+  {
+   "latin": "le faite",
+   "arabic": [
+    "لفيت"
+   ]
+  },
+  {
+   "latin": "le niveau",
+   "arabic": [
+    "النiveau"
+   ]
+  },
+  {
+   "latin": "le recepteur",
+   "arabic": [
+    "الريسيبتار"
+   ]
+  },
+  {
+   "latin": "le staff",
+   "arabic": [
+    "الوستاف",
+    "لو ستاف",
+    "لوستاف"
+   ]
+  },
+  {
+   "latin": "les années",
+   "arabic": [
+    "الاني",
+    "الزناني"
+   ]
+  },
+  {
+   "latin": "les classes",
+   "arabic": [
+    "اللي كلاس"
+   ]
+  },
+  {
+   "latin": "les débats",
+   "arabic": [
+    "الديبا",
+    "الديباه"
+   ]
+  },
+  {
+   "latin": "les français",
+   "arabic": [
+    "الفرانسيين"
+   ]
+  },
+  {
+   "latin": "les idées",
+   "arabic": [
+    "الزيد"
+   ]
+  },
+  {
+   "latin": "les messages",
+   "arabic": [
+    "لي ميساج",
+    "ليه ميساج"
+   ]
+  },
+  {
+   "latin": "les prix",
+   "arabic": [
+    "ببري",
+    "بري",
+    "غالبري",
+    "لبري"
+   ]
+  },
+  {
+   "latin": "les profs",
+   "arabic": [
+    "البروف"
+   ]
+  },
+  {
+   "latin": "les rappelles",
+   "arabic": [
+    "لرابال"
+   ]
+  },
+  {
+   "latin": "les spécialistes",
+   "arabic": [
+    "للسبيسياليست"
+   ]
+  },
+  {
+   "latin": "linkedin",
+   "arabic": [
+    "لينكتين"
+   ]
+  },
+  {
+   "latin": "mais",
+   "arabic": [
+    "مي"
+   ]
+  },
+  {
+   "latin": "manipulation",
+   "arabic": [
+    "مانيبولاسيون"
+   ]
+  },
+  {
+   "latin": "medium",
+   "arabic": [
+    "الميديوم",
+    "ميديوم"
+   ]
+  },
+  {
+   "latin": "meme",
+   "arabic": [
+    "مام",
+    "مم"
+   ]
+  },
+  {
+   "latin": "metro",
+   "arabic": [
+    "الميتر",
+    "الميترو"
+   ]
+  },
+  {
+   "latin": "michelle legot",
+   "arabic": [
+    "مش اللقو",
+    "مشيل لوغو",
+    "ميشيل لوغو"
+   ]
+  },
+  {
+   "latin": "microsoft",
+   "arabic": [
+    "الميكروسوف",
+    "مايكروسوفت",
+    "ميكروسوف"
+   ]
+  },
+  {
+   "latin": "model french moel",
+   "arabic": [
+    "المودل فرنش مودل"
+   ]
+  },
+  {
+   "latin": "montpellier",
+   "arabic": [
+    "بمونبيلي"
+   ]
+  },
+  {
+   "latin": "montréal",
+   "arabic": [
+    "موريال"
+   ]
+  },
+  {
+   "latin": "neuralink",
+   "arabic": [
+    "نورالينغ"
+   ]
+  },
+  {
+   "latin": "news",
+   "arabic": [
+    "نيوز"
+   ]
+  },
+  {
+   "latin": "non",
+   "arabic": [
+    "وين نقعد"
+   ]
+  },
+  {
+   "latin": "objective",
+   "arabic": [
+    "الابجكتيف"
+   ]
+  },
+  {
+   "latin": "oneplus",
+   "arabic": [
+    "وان بلاس",
+    "وانبلاس"
+   ]
+  },
+  {
+   "latin": "order",
+   "arabic": [
+    "اوردر"
+   ]
+  },
+  {
+   "latin": "orto luxe",
+   "arabic": [
+    "orthوليكس",
+    "اورثوليكس",
+    "اورطوليكس"
+   ]
+  },
+  {
+   "latin": "package",
+   "arabic": [
+    "باكاج"
+   ]
+  },
+  {
+   "latin": "panorama",
+   "arabic": [
+    "بانوراما"
+   ]
+  },
+  {
+   "latin": "papers",
+   "arabic": [
+    "البيبرز"
+   ]
+  },
+  {
+   "latin": "par ce que",
+   "arabic": [
+    "باسك",
+    "بسكو"
+   ]
+  },
+  {
+   "latin": "parabol",
+   "arabic": [
+    "البارابول"
+   ]
+  },
+  {
+   "latin": "perpignon",
+   "arabic": [
+    "بيربينيون"
+   ]
+  },
+  {
+   "latin": "play station",
+   "arabic": [
+    "بلاي ستيشن"
+   ]
+  },
+  {
+   "latin": "podcast",
+   "arabic": [
+    "بودكاست"
+   ]
+  },
+  {
+   "latin": "podcast gusra",
+   "arabic": [
+    "البودكاست كسرا",
+    "بوتاس قصره",
+    "بودكاست قسره",
+    "بودكاست قصرا",
+    "بودكاست كسره",
+    "بودكاست كوسرا",
+    "للبودكاست قصره"
+   ]
+  },
+  {
+   "latin": "posdcast gusra",
+   "arabic": [
+    "البودكاست كسراء",
+    "البودكاست كسرال",
+    "بودكاست السراء",
+    "للبودكاست كسراء",
+    "للبودكاست كسره"
+   ]
+  },
+  {
+   "latin": "poste",
+   "arabic": [
+    "بوست"
+   ]
+  },
+  {
+   "latin": "pour",
+   "arabic": [
+    "بور"
+   ]
+  },
+  {
+   "latin": "pour mobilisé",
+   "arabic": [
+    "فرموبيليزي"
+   ]
+  },
+  {
+   "latin": "premierement",
+   "arabic": [
+    "براميار",
+    "برامير",
+    "برمير مو"
+   ]
+  },
+  {
+   "latin": "presse",
+   "arabic": [
+    "براس"
+   ]
+  },
+  {
+   "latin": "problem",
+   "arabic": [
+    "البربلام",
+    "البروبليام"
+   ]
+  },
+  {
+   "latin": "professional",
+   "arabic": [
+    "البروفيشيونال"
+   ]
+  },
+  {
+   "latin": "quality",
+   "arabic": [
+    "الكواليتي"
+   ]
+  },
+  {
+   "latin": "quantum optics",
+   "arabic": [
+    "كونتم اوبتيكس"
+   ]
+  },
+  {
+   "latin": "rapelles",
+   "arabic": [
+    "رابطال"
+   ]
+  },
+  {
+   "latin": "rappelle",
+   "arabic": [
+    "رابال"
+   ]
+  },
+  {
+   "latin": "rattrapage",
+   "arabic": [
+    "التراتراباج"
+   ]
+  },
+  {
+   "latin": "really",
+   "arabic": [
+    "يري لي"
+   ]
+  },
+  {
+   "latin": "rebelote",
+   "arabic": [
+    "بلوت",
+    "غبلوت"
+   ]
+  },
+  {
+   "latin": "reddit",
+   "arabic": [
+    "ريدت",
+    "ريدت يا",
+    "ريديت",
+    "ريديت هاذي"
+   ]
+  },
+  {
+   "latin": "reference",
+   "arabic": [
+    "الرفيرانس"
+   ]
+  },
+  {
+   "latin": "replica",
+   "arabic": [
+    "ريبليكا",
+    "ريبليكه"
+   ]
+  },
+  {
+   "latin": "restaurant",
+   "arabic": [
+    "الريستوران",
+    "ريستوران"
+   ]
+  },
+  {
+   "latin": "royal",
+   "arabic": [
+    "روال"
+   ]
+  },
+  {
+   "latin": "régime",
+   "arabic": [
+    "يجيما"
+   ]
+  },
+  {
+   "latin": "samsung",
+   "arabic": [
+    "السامسونج",
+    "سامسونج"
+   ]
+  },
+  {
+   "latin": "sans solde",
+   "arabic": [
+    "صنصور"
+   ]
+  },
+  {
+   "latin": "screen d",
+   "arabic": [
+    "السكرين"
+   ]
+  },
+  {
+   "latin": "scripted",
+   "arabic": [
+    "سكريبتد"
+   ]
+  },
+  {
+   "latin": "semi conductors",
+   "arabic": [
+    "بسمي كوندكتور"
+   ]
+  },
+  {
+   "latin": "signal",
+   "arabic": [
+    "السينال",
+    "السينيال"
+   ]
+  },
+  {
+   "latin": "signature",
+   "arabic": [
+    "سيناتري",
+    "سيناتور",
+    "سينياتي"
+   ]
+  },
+  {
+   "latin": "silicon valley",
+   "arabic": [
+    "السيليكون فالي"
+   ]
+  },
+  {
+   "latin": "sinon",
+   "arabic": [
+    "سنو"
+   ]
+  },
+  {
+   "latin": "ski",
+   "arabic": [
+    "لسكي"
+   ]
+  },
+  {
+   "latin": "soit",
+   "arabic": [
+    "صواه",
+    "صوي"
+   ]
+  },
+  {
+   "latin": "sophisticated",
+   "arabic": [
+    "صوفيستي كايتد",
+    "صوفيستيكايتد"
+   ]
+  },
+  {
+   "latin": "sporadique",
+   "arabic": [
+    "اسبوراديك",
+    "سبراديك",
+    "سبوراديك"
+   ]
+  },
+  {
+   "latin": "stanford",
+   "arabic": [
+    "ستانفورد",
+    "ستينفورد"
+   ]
+  },
+  {
+   "latin": "stockholm",
+   "arabic": [
+    "ستوكولومين هو",
+    "ستوكون"
+   ]
+  },
+  {
+   "latin": "stresse",
+   "arabic": [
+    "ستراس"
+   ]
+  },
+  {
+   "latin": "stéréotype",
+   "arabic": [
+    "استيريوتيب",
+    "ستيريوتيب"
+   ]
+  },
+  {
+   "latin": "systemes informatique",
+   "arabic": [
+    "السيستام الانفروماتي",
+    "سيستامه انفوروماتيكه",
+    "سيستامه انفورومتيكه"
+   ]
+  },
+  {
+   "latin": "tableau",
+   "arabic": [
+    "طابلو",
+    "فالطابلو",
+    "فالطبلو",
+    "فطبلو"
+   ]
+  },
+  {
+   "latin": "tesla",
+   "arabic": [
+    "تيسلا"
+   ]
+  },
+  {
+   "latin": "thon",
+   "arabic": [
+    "التون"
+   ]
+  },
+  {
+   "latin": "tien",
+   "arabic": [
+    "تيان"
+   ]
+  },
+  {
+   "latin": "toujours",
+   "arabic": [
+    "تجور",
+    "توجو"
+   ]
+  },
+  {
+   "latin": "toujours internet",
+   "arabic": [
+    "تجور انترنت",
+    "توجور انترنت"
+   ]
+  },
+  {
+   "latin": "tourisme",
+   "arabic": [
+    "التوريزم"
+   ]
+  },
+  {
+   "latin": "trois postes",
+   "arabic": [
+    "الطروه بوست",
+    "للطروه بوست"
+   ]
+  },
+  {
+   "latin": "tu ouvres droit",
+   "arabic": [
+    "ت يوفر دروعه",
+    "تيوفر دروعه"
+   ]
+  },
+  {
+   "latin": "téléphone",
+   "arabic": [
+    "التلفن",
+    "التلفون",
+    "تليفون",
+    "تيري فون"
+   ]
+  },
+  {
+   "latin": "téléphone portable",
+   "arabic": [
+    "تليفون بورطابل"
+   ]
+  },
+  {
+   "latin": "un signal",
+   "arabic": [
+    "سينال",
+    "سينيال"
+   ]
+  },
+  {
+   "latin": "un vaccin",
+   "arabic": [
+    "وعقصان"
+   ]
+  },
+  {
+   "latin": "une bande",
+   "arabic": [
+    "بوند"
+   ]
+  },
+  {
+   "latin": "une fausse",
+   "arabic": [
+    "ينفص"
+   ]
+  },
+  {
+   "latin": "une industrie",
+   "arabic": [
+    "اونيان دوستري",
+    "اونيان ديستري"
+   ]
+  },
+  {
+   "latin": "unicode",
+   "arabic": [
+    "اليني كود"
+   ]
+  },
+  {
+   "latin": "variba",
+   "arabic": [
+    "باريبه"
+   ]
+  },
+  {
+   "latin": "ville",
+   "arabic": [
+    "فيل"
+   ]
+  },
+  {
+   "latin": "volume",
+   "arabic": [
+    "الفوليم"
+   ]
+  },
+  {
+   "latin": "web",
+   "arabic": [
+    "الواب"
+   ]
+  },
+  {
+   "latin": "y enchainée",
+   "arabic": [
+    "وانشيني",
+    "ونشاني",
+    "ونشيني",
+    "وونشيني"
+   ]
+  },
+  {
+   "latin": "y'as pas",
+   "arabic": [
+    "يبا"
+   ]
+  },
+  {
+   "latin": "yaourt",
+   "arabic": [
+    "الياؤورت",
+    "الياورت",
+    "اورث"
+   ]
+  },
+  {
+   "latin": "you consume",
+   "arabic": [
+    "يكونسم"
+   ]
+  },
+  {
+   "latin": "zuckerberg",
+   "arabic": [
+    "زكربردي"
+   ]
+  },
+  {
+   "latin": "ça fait plaisir",
+   "arabic": [
+    "صافي بليزير"
+   ]
+  },
+  {
+   "latin": "ça veut dire",
+   "arabic": [
+    "سفدير"
+   ]
+  },
+  {
+   "latin": "ça y est",
+   "arabic": [
+    "صاي"
+   ]
+  },
+  {
+   "latin": "الorder",
+   "arabic": [
+    "الاوردر"
+   ]
+  }
+ ]
+}

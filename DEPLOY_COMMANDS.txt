@@ -1,0 +1,264 @@
+=====================================================================================
+ DARIJA + FRENCH SPEECH-TO-TEXT : WHAT TO DOWNLOAD AND HOW TO RUN IT ON A CPU SERVER
+ Tested 2026-12-06: Python 3.12, faster-whisper 1.2.1, CTranslate2 4.9.1, FastAPI 0.165,
+ llama-cpp-python 0.3.19. No GPU needed.
+=====================================================================================
+
+-------------------------------------------------------------------------------------
+ 0. THE SERVER (CPU only)
+-------------------------------------------------------------------------------------
+ What runs on it:
+   - Speech model "ft-turbo-cafe-avg": Whisper turbo fine-tuned on Algerian Darija + French
+     (0.8 GB on disk, ~1.5 GB RAM). Used for the microphone, files, YouTube and tonight's queue.
+   - Summary AI model: Qwen3-4B-Instruct-2507 Q4_K_M (Apache-2.0, 2.5 GB, ~4 GB RAM), for the French
+     summaries and AI reviews, loaded only while they are written.
+
+ Recommended size: 8 vCPU, 16 GB RAM, 20 GB disk (+ space for recordings in library/, about
+   1 MB per minute of microphone audio).
+   More vCPU = faster. The speech model uses 6 threads per transcription by default and the web page
+   runs one transcription at a time (others wait in line).
+
+ Measured on a laptop CPU (i7-13620H, 6 threads):
+   speech: 99 s of audio in 27 s  ->  a 1-hour meeting in about 15-25 min
+   French summaries (same CPU, 6 threads):
+     French minutes  ~1 min per 10 min of audio   ->  about 10 min per meeting hour
+   So one 1-hour meeting with minutes takes about 25-35 min at night: about 15 meetings fit
+   between 22:00 and 06:00 on 6 threads (more vCPU = more meetings).
+
+ Accuracy on 23 min of Algerian Darija + French podcasts (CAFE, human transcripts, never trained on):
+   ft-turbo-cafe-avg (this product)    WER 48.5%   CER 24.1%   French words kept in Latin 52%
+   Whisper large-v3, not fine-tuned    WER 63.6%   CER 41.1%   French words kept in Latin 17%
+
+ OS: Ubuntu 22.04 / 24.04 recommended. Windows Server also works (section 7).
+
+-------------------------------------------------------------------------------------
+ 1. EXACTLY WHAT TO DOWNLOAD
+-------------------------------------------------------------------------------------
+ a) Python 3.12 (3.10 - 3.12 work). Ubuntu 24.04 has 3.12, Ubuntu 22.04 has 3.10: both OK.
+ b) Python packages listed in requirements-server.txt (about 450 MB). No PyTorch needed.
+ c) ffmpeg (Linux: apt install ffmpeg) for microphone recordings in the web page.
+ d) The models, copied from this PC by package_for_server.ps1 (section 2). Keep the folder names:
+    models/ft/turbo-cafe-avg/ct2/                                0.8 GB   speech model (required)
+    models/hf/unsloth--Qwen3-4B-Instruct-2507-GGUF/              2.5 GB   French summaries (optional)
+        https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF  (file Qwen3-4B-Instruct-2507-Q4_K_M.gguf)
+ e) config/glossary.json (company terms) and config/auto_lexicon.json (automatic French spellings).
+
+ Nothing else is downloaded while running: after installation the server works fully offline,
+ except YouTube links.
+
+-------------------------------------------------------------------------------------
+ 2. ON THIS PC: BUILD THE PACKAGE AND COPY IT TO THE SERVER
+-------------------------------------------------------------------------------------
+ (PowerShell, in the project folder)
+
+   powershell -ExecutionPolicy Bypass -File .\package_for_server.ps1                              # product (~3.3 GB)
+   powershell -ExecutionPolicy Bypass -File .\package_for_server.ps1 -Models ft-turbo-cafe-avg    # no French summaries
+
+   scp -r dist\darija-stt  USER@SERVER_IP:/opt/
+
+-------------------------------------------------------------------------------------
+ 3. LINUX SERVER (Ubuntu): INSTALL AND START
+-------------------------------------------------------------------------------------
+ 1) System packages
+   sudo apt update
+   sudo apt install -y python3 python3-venv python3-pip ffmpeg build-essential
+
+ 2) Python environment
+   cd /opt/darija-stt
+   python3 -m venv .venv
+   source .venv/bin/activate
+   pip install --upgrade pip
+   pip install -r requirements-server.txt --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+   (the extra index gives a ready-made llama-cpp-python: no compiling. Without it pip builds it, ~10 min)
+   sudo chown -R $USER /opt/darija-stt          # the app writes the recordings to /opt/darija-stt/library
+
+ 3) Quick test from the command line (put any audio file as test.m4a)
+   python transcribe.py --file test.m4a --engines ft-turbo-cafe-avg
+
+ 4) Start the web page
+   chmod +x run_server.sh
+   ./run_server.sh                                       # http://SERVER_IP:7860
+   DARIJA_STT_AUTH=equipe:MotDePasse ./run_server.sh     # ask for a login
+   sudo ufw allow 7860/tcp                               # open the port if the firewall is on
+
+-------------------------------------------------------------------------------------
+ 4. MICROPHONE FROM OTHER PCs NEEDS HTTPS
+-------------------------------------------------------------------------------------
+ Browsers allow the microphone only on https:// pages (or on localhost). File upload and
+ YouTube work over plain http. Choose one option:
+
+ a) Self-signed certificate (quick; each user clicks "Advanced -> Continue" once):
+   openssl req -x509 -newkey rsa:2048 -nodes -days 825 -keyout key.pem -out cert.pem \
+       -subj "/CN=darija-stt" -addext "subjectAltName=IP:SERVER_IP"
+   ./run_server.sh --ssl-cert cert.pem --ssl-key key.pem      # https://SERVER_IP:7860
+
+ b) Company reverse proxy (nginx / IIS / Traefik) with the company certificate, forwarding to
+    http://127.0.0.1:7860 with WebSocket upgrade enabled. Start the app with --host 127.0.0.1 then.
+
+ c) One user only: SSH tunnel.
+   ssh -L 7860:localhost:7860 USER@SERVER_IP      then open http://localhost:7860 on your PC
+
+-------------------------------------------------------------------------------------
+ 5. START AUTOMATICALLY WITH THE VM (systemd service)
+-------------------------------------------------------------------------------------
+   sudo tee /etc/systemd/system/darija-stt.service >/dev/null <<'EOF'
+   [Unit]
+   Description=Darija STT web UI
+   After=network.target
+
+   [Service]
+   User=YOUR_LINUX_USER
+   WorkingDirectory=/opt/darija-stt
+   Environment=DARIJA_STT_AUTH=equipe:MotDePasse
+   ExecStart=/opt/darija-stt/run_server.sh --ssl-cert /opt/darija-stt/cert.pem --ssl-key /opt/darija-stt/key.pem
+   Restart=on-failure
+
+   [Install]
+   WantedBy=multi-user.target
+   EOF
+
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now darija-stt
+   sudo systemctl status darija-stt
+   journalctl -u darija-stt -f            # live logs
+
+-------------------------------------------------------------------------------------
+ 6. VM WITHOUT INTERNET (offline install)
+-------------------------------------------------------------------------------------
+ On a Linux machine WITH internet, same Python version as the server:
+   pip download -r requirements-server.txt -d wheels
+
+ (From this Windows PC instead, for a Linux server with Python 3.12:)
+   pip download -r requirements-server.txt -d wheels --only-binary=:all: --python-version 3.12 ^
+       --platform manylinux2014_x86_64 --platform manylinux_2_28_x86_64
+
+ Copy wheels/ next to the package, then on the server:
+   pip install --no-index --find-links wheels -r requirements-server.txt
+ YouTube links cannot work without internet; microphone and file upload work.
+
+-------------------------------------------------------------------------------------
+ 7. WINDOWS SERVER VM
+-------------------------------------------------------------------------------------
+ Install Python 3.12 from python.org (tick "Add python.exe to PATH"), copy dist\darija-stt to C:\darija-stt
+   cd C:\darija-stt
+   py -3.12 -m venv .venv
+   .venv\Scripts\pip install -r requirements-server.txt --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+   .venv\Scripts\pip install imageio-ffmpeg
+   .venv\Scripts\python -c "import imageio_ffmpeg,shutil;shutil.copy(imageio_ffmpeg.get_ffmpeg_exe(), r'.venv\Scripts\ffmpeg.exe')"
+   set PATH=%CD%\.venv\Scripts;%PATH%
+   .venv\Scripts\python app.py --host 0.0.0.0 --port 7860 --no-browser
+   netsh advfirewall firewall add rule name="Darija STT" dir=in action=allow protocol=TCP localport=7860
+ HTTPS: add --ssl-cert cert.pem --ssl-key key.pem (create them with openssl as in section 4).
+ Start automatically: Task Scheduler > Create Task > "When the computer starts", run whether the user
+ is logged on or not, action: C:\darija-stt\.venv\Scripts\python.exe  arguments: app.py --host 0.0.0.0
+ --port 7860 --no-browser   "Start in": C:\darija-stt
+
+ UPDATING THE SERVER LATER (code and page only: the models and the recordings stay)
+   On this PC:   .\package_for_server.ps1 -Models ft-turbo-cafe-avg
+   Copy to the server, replacing the old ones: app.py, batch_worker.py, transcribe.py, web\, darija_stt\,
+   config\auto_lexicon.json, config\darija_words.json, requirements-server.txt.
+   Never overwrite library\ (the server's recordings) or config\glossary.json (the team's glossary).
+   Linux:  rsync -av --exclude models --exclude library --exclude .venv --exclude config/glossary.json \
+             dist/darija-stt/ USER@SERVER_IP:/opt/darija-stt/   then   sudo systemctl restart darija-stt
+
+-------------------------------------------------------------------------------------
+ 8. RECORDINGS, TONIGHT'S QUEUE AND SUMMARIES
+-------------------------------------------------------------------------------------
+ In the page, "New recording" takes a voice note (microphone), a file or a YouTube link, then:
+   Transcribe now           the server starts as soon as it is free (one recording at a time)
+   Add to tonight's queue   processed at the start time set in Settings (default 22:00, server time)
+ Ticking "Write a French summary" adds a French summary (summary, points, decisions, actions).
+ A summary can also be asked for later from the recording's page, now or tonight.
+ AI review (recording's page): the LLM proposes fixes, mostly French words written in Arabic
+ letters. The page shows every change (struck = removed, highlighted = added) and applies only
+ what a person accepts. About 10-20 s per transcript line on the CPU, so now or tonight.
+ Transcribe again lets you change the language (e.g. French only -> Darija + French).
+
+ Every recording is kept as a pair in library/<id>/ on the server:
+   audio.<ext>       the original recording
+   transcript.json   per line: the model's text, the text after the glossary, the text shown,
+                     and whether a person corrected it
+   meta.json         title, source, dates, duration, language, status, who corrected what and when
+   summary_fr.md     the French summary
+ Corrections made in the page never overwrite the model's text. Each line records whether a
+ person changed it, an accepted AI fix changed it, or both. The library can be filtered by that
+ (and by language, status, summary, AI review), and "Export" downloads the filtered or all
+ recordings as:
+   - a fine-tuning set: <=30 s clips + manifest.jsonl (lines checked by a person/AI = human labels,
+     the others = machine labels), used directly by:
+       python finetune.py --data <unzipped folder> --name my-model --human-repeat 3
+   - the original files: audio, transcript.json, meta.json, summary of each recording.
+ Delete old recordings from their page (Delete), or delete their folders in library/.
+
+ Without the web app running all the time, process tonight's queue with cron instead:
+   crontab -e  ->  0 22 * * *  cd /opt/darija-stt && .venv/bin/python batch_worker.py
+ (never both at once). One file from the command line: python transcribe.py --file meeting.m4a
+
+ Plan the night: a 1-hour meeting takes about 15-25 min for the transcript on 6 threads, plus
+ about 10 min for its summary (more vCPU = faster).
+
+-------------------------------------------------------------------------------------
+ 9. SETTINGS
+-------------------------------------------------------------------------------------
+ In the page (Settings): English or French interface, light/dark mode, processing on the processor /
+ graphics card / automatic, tonight's queue start time, French summary by default, default language.
+ Saved in config/settings.json. Environment variables for the administrator:
+   DARIJA_STT_ENGINE=ft-turbo-cafe-avg      speech model (default: this one)
+   DARIJA_STT_DEVICE=auto | cpu | cuda      overrides the page's Processing setting
+   DARIJA_STT_CPU_THREADS=6                 speech threads (default: half the vCPUs, max 6)
+   DARIJA_STT_LLM_THREADS=8                 summary threads (default: half the vCPUs)
+   DARIJA_STT_LIBRARY=/data/recordings      where recordings are kept (default: library/)
+   DARIJA_STT_AUTH=user:password            login for the web page
+   PORT=7860                                (run_server.sh)
+   config/glossary.json                     company terms (edited in the page: Glossary)
+   config/auto_lexicon.json                 automatic French spellings (build_lexicon.py)
+
+ French recordings: with "Detect French or Darija" the language is detected per recording
+ (tested: 99 % French on a French talk, 100 % Arabic on a Darija course) and French audio comes
+ out as clean French. If YouTube downloads fail on a server: pip install -U yt-dlp
+-------------------------------------------------------------------------------------
+ 10. MEASURE ACCURACY ON YOUR OWN RECORDINGS
+-------------------------------------------------------------------------------------
+ Put pairs in a folder: meeting1.m4a + meeting1.txt (the correct transcript, French in Latin script)
+   python evaluate.py --folder company_tests --engine ft-turbo-cafe-avg --configs raw,company
+ Lower WER / CER is better; "FR recall" = share of French words written correctly in Latin script.
+-------------------------------------------------------------------------------------
+ 11. FINE-TUNING (on a GPU PC like this one, never on the servers)
+-------------------------------------------------------------------------------------
+ The servers only receive the finished model folder (models\ft\<name>\ct2): no PyTorch there.
+ Training needs PyTorch, removed from this PC's .venv to save space (2026-12-06). Reinstall it first:
+      .\.venv\Scripts\python.exe -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+ (transformers 5.26 and peft 0.22 are still installed). The CAFE data and the training base model were
+ also deleted: download them again with steps a) and b) below.
+
+ a) Base model to train (PyTorch weights; different files from the ones the app runs):
+      .\.venv\Scripts\python.exe -m darija_stt.fast_download train-turbo       (1.6 GB)
+      .\.venv\Scripts\python.exe -m darija_stt.fast_download train-large-v3    (3.1 GB)
+
+ b) Training data: long recordings are cut into <= 28 s pieces lined up with the transcript.
+      CAFE (download cafe-small.zip, unzip into data\cafe):
+        .\.venv\Scripts\python.exe prepare_data.py --cafe data\cafe --out data\train\cafe
+      Your company recordings (meeting1.wav + meeting1.txt, French written in Latin letters):
+        .\.venv\Scripts\python.exe prepare_data.py --folder D:\company_audio --out data\train\company
+      Keep some meetings OUT of training to test on later (put them in another folder).
+
+ c) Train (LoRA; keeps the best epoch, then exports models\ft\<name>\ct2 by itself):
+      .\.venv\Scripts\python.exe finetune.py --base turbo --name turbo-company --data data\train\cafe data\train\company --epochs 8
+    Measured on this PC (RTX 3050 6 GB, 16 GB RAM), turbo, batch 4 x accum 4:
+      3.2 GB VRAM, ~4.4 min per epoch for 1.2 h of audio  -> 8 epochs ~ 35 min
+    Close heavy programs first: training needs ~6 GB of free RAM.
+    Out of GPU memory: --batch 2 --accum 8.   large-v3: --base large-v3 --batch 1 --accum 16 (slow).
+
+ d) Test it on recordings it never saw, then package it for the servers:
+      .\.venv\Scripts\python.exe evaluate.py --folder D:\company_test --engine ft-turbo-company --configs raw,company
+      .\package_for_server.ps1 -Models ft-turbo-company            (CPU VM)
+      .\package_for_server.ps1 -Models large-v3,ft-turbo-company   (GPU VM)
+    In the app it shows up as the engine "ft-turbo-company".
+
+ Training data that a company may use (licence allows commercial use):
+   CAFE (CC-BY-4.0), Algerian Darija + French + English podcasts, French written in Latin script
+     2.5 h hand-transcribed  : https://zenodo.org/records/16964503     (cafe-small.zip 0.32 GB)
+     ~35 h pseudo-labelled   : https://zenodo.org/records/15642786     (one zip, 10.9 GB; text is
+                               machine-made and often MSA-style: not used for now)
+   hananeek2/STT-algerian-dialect (CC-BY-4.0, ask for access on Hugging Face)
+   Your own company recordings (most important: 10-15 h, transcribed with French in Latin)
