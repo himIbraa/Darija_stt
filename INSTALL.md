@@ -4,13 +4,16 @@ These steps install the app from this repository and its release. The repository
 
 | What | Size | Where it comes from |
 |---|---|---|
-| Speech model `turbo-cafe-avg-ct2.zip` | 659 MB | This repository's **Releases** page, release **v1.0** |
+| Speech model `turbo-cafe-avg-ct2.zip`, in 7 parts (`.001` to `.007`) | 659 MB in total | This repository's **Releases** page, release **v1.0** |
 | French summary model (Qwen3-4B) | 2.5 GB | Hugging Face, downloaded by a command below (no login needed) |
 
 - [Windows PC](#windows-pc)
 - [Linux server (Ubuntu)](#linux-server-ubuntu)
 - [Private repository](#if-the-repository-is-private)
 - [Updating later](#updating-later)
+
+The speech model is split into 7 parts of about 95 MB, so a dropped connection only costs one part.
+You join them back into `turbo-cafe-avg-ct2.zip` with one command, shown in each section below.
 
 ---
 
@@ -31,11 +34,14 @@ powershell -ExecutionPolicy Bypass -File setup.ps1
 
 **2. Add the speech model**
 
-On GitHub, open the repository → **Releases** → **v1.0** and download `turbo-cafe-avg-ct2.zip`. Then:
+On GitHub, open the repository → **Releases** → **v1.0** and download the 7 files `turbo-cafe-avg-ct2.zip.001` to `turbo-cafe-avg-ct2.zip.007` into your Downloads folder. Each one must be there exactly once: delete any copy the browser renamed with "(1)". Then join and unzip them:
 
 ```powershell
+cmd /c copy /b "%USERPROFILE%\Downloads\turbo-cafe-avg-ct2.zip.0*" "%USERPROFILE%\Downloads\turbo-cafe-avg-ct2.zip"
 Expand-Archive $env:USERPROFILE\Downloads\turbo-cafe-avg-ct2.zip -DestinationPath models\ft\turbo-cafe-avg\
 ```
+
+Run these in the project folder (`C:\darija-stt`). If you use the GitHub CLI, `gh release download v1.0 -R himIbraa/Darija_stt -D $env:USERPROFILE\Downloads` fetches all the files at once.
 
 The file `models\ft\turbo-cafe-avg\ct2\model.bin` must now exist.
 
@@ -76,9 +82,17 @@ The `--extra-index-url` gives a ready-made build of the summary engine, so nothi
 **3. Speech model (from the release)**
 
 ```bash
-wget https://github.com/himIbraa/Darija_stt/releases/download/v1.0/turbo-cafe-avg-ct2.zip
-unzip turbo-cafe-avg-ct2.zip -d models/ft/turbo-cafe-avg/ && rm turbo-cafe-avg-ct2.zip
+for i in 1 2 3 4 5 6 7; do
+  wget -c https://github.com/himIbraa/Darija_stt/releases/download/v1.0/turbo-cafe-avg-ct2.zip.00$i
+done
+wget -q https://github.com/himIbraa/Darija_stt/releases/download/v1.0/SHA256SUMS.txt
+cat turbo-cafe-avg-ct2.zip.00? > turbo-cafe-avg-ct2.zip
+sha256sum -c SHA256SUMS.txt          # every line must say OK
+unzip turbo-cafe-avg-ct2.zip -d models/ft/turbo-cafe-avg/
+rm turbo-cafe-avg-ct2.zip turbo-cafe-avg-ct2.zip.00? SHA256SUMS.txt
 ```
+
+`wget -c` resumes a part that was cut off: if the loop stops, run it again.
 
 **4. French summary model**
 
@@ -106,10 +120,10 @@ Open **http://SERVER_IP:7860** from another PC and sign in with the login set in
 ## If the repository is private
 
 - **Cloning:** `git clone` asks for a username and password. The password must be a **personal access token**, not your GitHub password. Create one on GitHub: Settings → Developer settings → Personal access tokens → Fine-grained, give it access to this repository only, with **Contents: Read**.
-- **Speech model on a server:** `wget` can't download a private release. Download the zip in your browser and copy it over, then run the `unzip` line from step 3:
+- **Speech model on a server:** `wget` can't download a private release. Download the 7 parts and `SHA256SUMS.txt` in your browser and copy them over, then run step 3 from the `cat` line:
 
   ```powershell
-  scp turbo-cafe-avg-ct2.zip USER@SERVER_IP:/opt/darija-stt/
+  scp turbo-cafe-avg-ct2.zip.00* SHA256SUMS.txt USER@SERVER_IP:/opt/darija-stt/
   ```
 
 ---
@@ -120,11 +134,10 @@ Open **http://SERVER_IP:7860** from another PC and sign in with the login set in
 - Record or import a short clip and transcribe it.
 - If the speech model is missing, the transcription stops with a message saying where to unzip it. Unzip it there and transcribe again; no restart is needed.
 
-Optional: check that the zip was not damaged on the way. Its SHA256 is
-`3fca861e31e0a59585aa17bd3ab27c19d73df56a97b6555aa3ff7b4ab1540cb0`.
-
-- Windows: `Get-FileHash turbo-cafe-avg-ct2.zip`
-- Linux: `sha256sum turbo-cafe-avg-ct2.zip`
+Optional on Windows: check that the joined zip was not damaged on the way. Its SHA256 is
+`3fca861e31e0a59585aa17bd3ab27c19d73df56a97b6555aa3ff7b4ab1540cb0`, and every part is listed in
+`SHA256SUMS.txt` in the release. Check it with `Get-FileHash $env:USERPROFILE\Downloads\turbo-cafe-avg-ct2.zip`.
+On Linux, the `sha256sum -c` line in step 3 already checks every part and the joined zip.
 
 ---
 
@@ -140,4 +153,4 @@ Windows PC: `git pull`, then start the app again.
 
 - **Never touched by `git pull`:** the recordings (`library/`), the settings and the models.
 - **The one exception: the glossary.** `config/glossary.json` is in the repository. If the team edits it on the server and it also changes on GitHub, `git pull` refuses. If that happens, copy the server's glossary somewhere safe first.
-- **A new speech model** comes as a new release: download its zip and unzip it over the old one.
+- **A new speech model** comes as a new release: download its parts, join them and unzip the result over the old one.

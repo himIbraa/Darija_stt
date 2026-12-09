@@ -68,7 +68,8 @@ Full steps, including Linux servers and private repositories: **[INSTALL.md](INS
 git clone https://github.com/himIbraa/Darija_stt.git
 cd Darija_stt
 powershell -ExecutionPolicy Bypass -File setup.ps1        # Python packages + summary model (2.5 GB)
-# download turbo-cafe-avg-ct2.zip from the v1.0 release, then:
+# download the 7 parts turbo-cafe-avg-ct2.zip.001 ... .007 from the v1.0 release into Downloads, then:
+cmd /c copy /b "%USERPROFILE%\Downloads\turbo-cafe-avg-ct2.zip.0*" "%USERPROFILE%\Downloads\turbo-cafe-avg-ct2.zip"
 Expand-Archive $env:USERPROFILE\Downloads\turbo-cafe-avg-ct2.zip -DestinationPath models\ft\turbo-cafe-avg\
 .\run_app.ps1                                              # http://127.0.0.1:7860
 ```
@@ -85,7 +86,7 @@ The models are not in Git, because GitHub refuses files over 100 MB.
 
 | Model | Folder | Size | Where to get it |
 |---|---|---|---|
-| Speech model `ft-turbo-cafe-avg` | `models/ft/turbo-cafe-avg/ct2/` | 659 MB zip (781 MB unzipped) | [Release v1.0](https://github.com/himIbraa/Darija_stt/releases/tag/v1.0): `turbo-cafe-avg-ct2.zip` |
+| Speech model `ft-turbo-cafe-avg` | `models/ft/turbo-cafe-avg/ct2/` | 659 MB zip in 7 parts (781 MB unzipped) | [Release v1.0](https://github.com/himIbraa/Darija_stt/releases/tag/v1.0): `turbo-cafe-avg-ct2.zip.001` to `.007`, joined as shown in [INSTALL.md](INSTALL.md) |
 | Summaries and AI review (Qwen3-4B-Instruct-2507, Q4_K_M) | `models/hf/unsloth--Qwen3-4B-Instruct-2507-GGUF/` | 2.5 GB | `python -m darija_stt.fast_download llm` (done by `setup.ps1`) |
 
 Also kept out of the repository: `library/` (recordings), `data/` (datasets), `outputs/`, `dist/` and `config/settings.json`.
