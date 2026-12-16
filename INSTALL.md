@@ -88,6 +88,7 @@ done
 wget -q https://github.com/himIbraa/Darija_stt/releases/download/v1.0/SHA256SUMS.txt
 cat turbo-cafe-avg-ct2.zip.00? > turbo-cafe-avg-ct2.zip
 sha256sum -c SHA256SUMS.txt          # every line must say OK
+mkdir -p models/ft/turbo-cafe-avg
 unzip turbo-cafe-avg-ct2.zip -d models/ft/turbo-cafe-avg/
 rm turbo-cafe-avg-ct2.zip turbo-cafe-avg-ct2.zip.00? SHA256SUMS.txt
 ```
