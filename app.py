@@ -119,7 +119,8 @@ def export(ids: str = Form(...), format: str = Form("training")):
 
 @app.post("/api/recordings")
 async def add_recording(file: UploadFile = File(...), title: str = Form(""), source: str = Form("file"),
-                        language: str = Form(""), when: str = Form("now"), summary: bool = Form(False)):
+                        language: str = Form(""), when: str = Form("now"), summary: bool = Form(False),
+                        model: str = Form("")):
     if when not in ("now", "tonight") or source not in ("mic", "file"):
         raise HTTPException(400, "Unknown option")
     tmp = Path(tempfile.mkdtemp()) / "upload"
@@ -128,7 +129,7 @@ async def add_recording(file: UploadFile = File(...), title: str = Form(""), sou
     if tmp.stat().st_size < 2000:
         raise HTTPException(400, "The recording is empty. Check that the microphone is allowed.")
     return lib.create(tmp, file.filename or "recording.webm", title=title, source=source,
-                      language=language, when=when, summary=summary)
+                      language=language, when=when, summary=summary, model=model)
 
 
 class YouTubeIn(BaseModel):
@@ -139,6 +140,7 @@ class YouTubeIn(BaseModel):
     language: str = ""
     when: str = "now"
     summary: bool = False
+    model: str = ""
 
 
 @app.post("/api/recordings/youtube")
@@ -158,7 +160,7 @@ def add_youtube(body: YouTubeIn):
     sf.write(tmp, audio, 16000, subtype="PCM_16")
     return lib.create(tmp, "clip.wav", title=body.title or info.get("title") or "YouTube video",
                       source="youtube", language=body.language, when=body.when, summary=body.summary,
-                      extra={"source_url": body.url.strip(), "source_start_s": body.start})
+                      model=body.model, extra={"source_url": body.url.strip(), "source_start_s": body.start})
 
 
 @app.get("/api/recordings/{rid}")
@@ -197,18 +199,45 @@ def patch_recording(rid: str, body: TitleIn):
 
 
 class ProcessIn(BaseModel):
-    what: str                     # transcript | summary | review
-    when: str = "now"             # now | tonight
+    what: str                     # transcript | summary | review | compare
+    when: str = "now"             # now | tonight (compare: now only)
     language: str | None = None   # transcript only: auto | darija | french
     summary_again: bool = False   # transcript only: rewrite the French summary afterwards
+    model: str | None = None      # transcript only: whisper | cohere
 
 
 @app.post("/api/recordings/{rid}/process")
 def process(rid: str, body: ProcessIn):
     _get(rid)
-    if body.what not in ("transcript", "summary", "review") or body.when not in ("now", "tonight"):
+    if body.what not in ("transcript", "summary", "review", "compare") or body.when not in ("now", "tonight"):
         raise HTTPException(400, "Unknown option")
-    return lib.request(rid, body.what, body.when, language=body.language, summary_again=body.summary_again)
+    try:
+        return lib.request(rid, body.what, body.when, language=body.language, summary_again=body.summary_again,
+                           model=body.model)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+
+
+@app.get("/api/recordings/{rid}/compare")
+def get_compare(rid: str):
+    """Whisper and Cohere side by side (after a "compare" job)."""
+    _get(rid)
+    return lib.comparison(rid)
+
+
+class UseIn(BaseModel):
+    model: str                    # whisper | cohere
+
+
+@app.post("/api/recordings/{rid}/use")
+def use_model(rid: str, body: UseIn):
+    """Keep the transcript of this speech model (from the comparison)."""
+    _get(rid)
+    try:
+        lib.use_run(rid, body.model)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+    return _full(rid)
 
 
 class ReviewIn(BaseModel):
@@ -308,13 +337,13 @@ def dismiss(body: DismissIn):
 
 @app.get("/api/settings")
 def get_settings():
-    from darija_stt.engines import _cuda_usable, pick_device, product_engine
+    from darija_stt.engines import _cuda_usable, models_info, pick_device
 
     ms = lib.all_meta()
     size = sum(f.stat().st_size for f in lib.LIB.rglob("*") if f.is_file()) if lib.LIB.exists() else 0
     return {**lib.settings(), "recordings": len(ms),
             "corrected": sum(bool(m["edits"].get("human_edited")) for m in ms),
-            "storage_mb": round(size / 1e6, 1), "model": product_engine(), "device_now": pick_device()[0],
+            "storage_mb": round(size / 1e6, 1), "models": models_info(), "device_now": pick_device()[0],
             "gpu_available": _cuda_usable()}
 
 

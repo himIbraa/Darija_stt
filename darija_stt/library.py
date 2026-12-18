@@ -6,6 +6,7 @@ library/<id>/
     transcript.json    one entry per segment: start, end, model (raw model output),
                        auto (after glossary + lexicon), text (what is shown: auto or a human edit), edited
     summary_fr.md      French summary, when asked for
+    runs/<model>.json  what each speech model wrote (whisper, cohere), for the side-by-side comparison
 
 One background worker runs the jobs one at a time (a CPU server has room for one model at a time):
 "transcribe now" and "summary now" jobs first, and every night at the configured time all
@@ -32,7 +33,9 @@ from .glossary import ARABIC_RE, DEFAULT_GLOSSARY, LATIN_RE, Glossary
 LIB = Path(os.environ.get("DARIJA_STT_LIBRARY", ROOT / "library"))
 SETTINGS_F = CONFIG_DIR / "settings.json"
 SUGGEST_F = CONFIG_DIR / "glossary_suggestions.json"
-DEFAULT_SETTINGS = {"nightly": "22:00", "language": "auto", "summary_overnight": True, "device": "auto"}
+DEFAULT_SETTINGS = {"nightly": "22:00", "language": "auto", "summary_overnight": True, "device": "auto",
+                    "model": "whisper"}
+MODELS = ("whisper", "cohere")
 _lock = threading.RLock()
 
 
@@ -42,16 +45,28 @@ def _now() -> str:
 
 
 def _read(p: Path, default=None):
-    try:
-        return json.loads(p.read_text(encoding="utf-8"))
-    except Exception:
-        return default
+    for wait in (0.01, 0.02, 0.05, 0.1, 0.2, 0):
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except PermissionError:                  # Windows: another thread is replacing the file right now
+            time.sleep(wait)
+        except Exception:
+            return default
+    return default
 
 
 def _write(p: Path, data) -> None:
-    tmp = p.with_suffix(p.suffix + ".tmp")
+    tmp = p.with_name(f"{p.name}.{uuid.uuid4().hex[:8]}.tmp")      # own name: two threads can save at once
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(p)
+    for left in range(300, -1, -1):
+        try:
+            tmp.replace(p)
+            return
+        except PermissionError:                  # Windows refuses while another thread reads the file
+            if not left:
+                tmp.unlink(missing_ok=True)
+                raise
+            time.sleep(0.01)
 
 
 def settings() -> dict:
@@ -66,6 +81,8 @@ def save_settings(new: dict) -> dict:
         s["language"] = new["language"]
     if "summary_overnight" in new:
         s["summary_overnight"] = bool(new["summary_overnight"])
+    if new.get("model") in MODELS:
+        s["model"] = new["model"]
     if new.get("device") in ("auto", "cpu", "cuda") and new["device"] != s.get("device"):
         s["device"] = new["device"]
         WORKER.reload = True                    # the next job loads the model on the new device
@@ -113,7 +130,7 @@ def _duration(path: Path) -> float | None:
 
 # ---------------------------------------------------------------- create / list / delete
 def create(src: Path, filename: str, *, title: str = "", source: str = "file", language: str = "",
-           when: str = "now", summary: bool = False, extra: dict | None = None) -> dict:
+           when: str = "now", summary: bool = False, extra: dict | None = None, model: str = "") -> dict:
     """Store a recording. when: "now" (transcribe as soon as the worker is free) or "tonight"."""
     LIB.mkdir(parents=True, exist_ok=True)
     rid = datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
@@ -126,7 +143,8 @@ def create(src: Path, filename: str, *, title: str = "", source: str = "file", l
     m = {
         "id": rid, "title": title[:120], "source": source, "created": _now(), "audio": f"audio{ext}",
         "duration_s": _duration(d / f"audio{ext}"), "language_mode": language or settings()["language"],
-        "language": None, "status": "queued" if when == "now" else "waiting", "progress": 0, "step": "",
+        "language": None, "model_choice": model if model in MODELS else settings()["model"],
+        "status": "queued" if when == "now" else "waiting", "progress": 0, "step": "",
         "summary": {"status": ("waiting" if when == "tonight" else "queued") if summary else "none"},
         "edits": {"human_edited": False, "segments_changed": 0, "edited_at": None},
         "review": {"status": "none"},
@@ -514,6 +532,9 @@ class Worker:
             if m["status"] == "ready" and m.get("review", {}).get("status") in ("queued", "processing"):
                 update(m["id"], review={"status": "queued"})
                 self.q.put(("review", m["id"]))
+            if m["status"] == "ready" and m.get("compare", {}).get("status") in ("queued", "processing"):
+                update(m["id"], compare={"status": "queued"})
+                self.q.put(("compare", m["id"]))
         threading.Thread(target=self._loop, daemon=True, name="stt-worker").start()
         threading.Thread(target=self._clock, daemon=True, name="stt-nightly").start()
 
@@ -546,7 +567,8 @@ class Worker:
         rv = lambda m: m.get("review", {}).get("status")
         return {
             "running": {"kind": self.current[0], "id": self.current[1]} if self.current else None,
-            "queued": sum(m["status"] == "queued" or m["summary"]["status"] == "queued" or rv(m) == "queued" for m in ms),
+            "queued": sum(m["status"] == "queued" or m["summary"]["status"] == "queued" or rv(m) == "queued"
+                          or m.get("compare", {}).get("status") == "queued" for m in ms),
             "tonight": sum(m["status"] == "waiting" or (m["status"] == "ready" and "waiting" in (m["summary"]["status"], rv(m)))
                            for m in ms),
             "nightly": settings()["nightly"],
@@ -568,14 +590,15 @@ class Worker:
                 if not (LIB / rid / "meta.json").exists():
                     continue
                 self.current = (kind, rid)
-                if self.reload and kind == "transcribe":       # device changed in Settings
+                if self.reload and kind in ("transcribe", "compare"):   # device changed in Settings
                     from .engines import release
 
                     release()
                     self.reload = False
-                {"transcribe": self._transcribe, "summary": self._summary, "review": self._review}[kind](rid)
+                {"transcribe": self._transcribe, "summary": self._summary, "review": self._review,
+                 "compare": self._compare}[kind](rid)
             except Exception as exc:                       # one bad file never stops the worker
-                key = kind if kind in ("summary", "review") else None
+                key = kind if kind in ("summary", "review", "compare") else None
                 if key:
                     update(rid, **{key: {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}})
                 else:
@@ -585,21 +608,38 @@ class Worker:
                 if self.q.empty() and self._llm is not None:   # free the AI model's RAM when idle
                     self._llm = None
 
+    def _run_model(self, rid: str, audio, choice: str, lang: str | None, progress=None, on_ready=None) -> dict:
+        """Transcribe with one speech model ("whisper" or "cohere") and keep its output in runs/<model>.json.
+        lang None = automatic (Whisper detects it on the first 45 s, Cohere while it transcribes)."""
+        from .engines import engine_for, get_engine
+        from .pipeline import postprocess
+
+        eng = get_engine(engine_for(choice))
+        t0 = time.perf_counter()                    # transcription time only (not the model's start-up)
+        if lang is None:
+            lang = eng.detect_language(audio)
+        if on_ready:
+            on_ready(lang)
+        res = eng.transcribe(audio, language=lang, context="", progress=progress)
+        lang = lang or res.language or "ar"
+        g = Glossary.load()
+        segs = [{"start": round(x.start, 2), "end": round(x.end, 2), "model": x.text,
+                 "auto": postprocess(x.text, g)[0] if lang == "ar" else x.text}
+                for x in res.segments if x.text.strip()]
+        run = {"model": choice, "engine": eng.name, "language": lang, "created": _now(),
+               "processing_s": round(time.perf_counter() - t0, 1), "device": getattr(eng, "device", None),
+               "segments": segs}
+        _save_run(rid, run)
+        return run
+
     def _transcribe(self, rid: str) -> None:
         from .audio import load_audio
-        from .engines import get_engine, product_engine
-        from .pipeline import postprocess
 
         m = update(rid, status="processing", progress=0, step="Loading", error=None)
         t0 = time.perf_counter()
         audio = load_audio(_dir(rid) / m["audio"])
-        eng = get_engine(product_engine())
-        lang = {"darija": "ar", "french": "fr"}.get(m["language_mode"])
-        if lang is None:                                     # auto: French only if clearly French
-            sample = audio[: 16000 * 45]
-            code, prob, _ = eng.model.detect_language(audio=sample, vad_filter=True, language_detection_segments=2)
-            lang = "fr" if code == "fr" and prob >= 0.6 else "ar"
-        update(rid, step="Transcribing", language=lang, duration_s=round(len(audio) / 16000, 1))
+        choice = m.get("model_choice") if m.get("model_choice") in MODELS else settings()["model"]
+        update(rid, duration_s=round(len(audio) / 16000, 1))
         if not (_dir(rid) / "peaks.json").exists():
             _save_peaks(rid, audio)
         last = [0.0]
@@ -609,25 +649,64 @@ class Worker:
                 last[0] = p
                 update(rid, progress=round(p, 3))
 
-        res = eng.transcribe(audio, language=lang, context="", progress=progress)
-        g = Glossary.load()
-        segs = []
-        for s in res.segments:
-            if not s.text.strip():
-                continue
-            auto = postprocess(s.text, g)[0] if lang == "ar" else s.text
-            segs.append({"start": round(s.start, 2), "end": round(s.end, 2), "model": s.text, "auto": auto,
-                         "text": auto, "edited": False})
+        def ready(lang: str | None) -> None:
+            update(rid, step="Transcribing", **({"language": lang} if lang else {}))
+
+        run = self._run_model(rid, audio, choice, {"darija": "ar", "french": "fr"}.get(m["language_mode"]),
+                              progress, ready)
+        segs = [{**x, "text": x["auto"], "edited": False} for x in run["segments"]]
         _save_transcript(rid, segs)
-        rv = meta(rid).get("review", {}).get("status")
-        m = update(rid, status="ready", progress=1, step="", engine=eng.name, transcribed_at=_now(),
-                   processing_s=round(time.perf_counter() - t0, 1), device=getattr(eng, "device", None),
+        for other in MODELS:                       # a comparison made in another language is out of date
+            r = _read(_dir(rid) / "runs" / f"{other}.json")
+            if other != choice and r and r.get("language") != run["language"]:
+                (_dir(rid) / "runs" / f"{other}.json").unlink(missing_ok=True)
+        cur = meta(rid)
+        rv = cur.get("review", {}).get("status")
+        cmp_ok = all(_run_ok(rid, c, run["language"]) for c in MODELS)
+        m = update(rid, status="ready", progress=1, step="", engine=run["engine"], model_choice=choice,
+                   language=run["language"], transcribed_at=_now(),
+                   processing_s=round(time.perf_counter() - t0, 1), device=run["device"],
                    edits={**counts(segs), "edited_at": None},
-                   review={"status": "queued" if rv == "queued" else "none", "pending": 0, "accepted": 0})
+                   review={"status": "queued" if rv == "queued" else "none", "pending": 0, "accepted": 0},
+                   **({} if cmp_ok or cur.get("compare", {}).get("status") in ("queued", "processing")
+                      else {"compare": {"status": "none"}}))
         if m["summary"]["status"] == "queued":
             self.put("summary", rid)
         if m["review"]["status"] == "queued":
             self.put("review", rid)
+
+    def _compare(self, rid: str) -> None:
+        """Make sure both speech models have transcribed the recording (in its language), for the
+        side-by-side view. Only the missing one runs; the transcript itself does not change."""
+        from .audio import load_audio
+        from .engines import choice_of
+
+        m = meta(rid)
+        if m["status"] != "ready":
+            raise RuntimeError("transcribe the recording first")
+        lang = m.get("language") or "ar"
+        update(rid, compare={"status": "processing", "progress": 0, "step": "", "error": None})
+        cur = choice_of(m.get("engine"))
+        if not _run_ok(rid, cur, lang):            # recordings transcribed before runs/ existed
+            _save_run(rid, {"model": cur, "engine": m.get("engine"), "language": lang,
+                            "created": m.get("transcribed_at") or _now(), "processing_s": m.get("processing_s"),
+                            "device": m.get("device"),
+                            "segments": [{k: x.get(k, "") for k in ("start", "end", "model", "auto")}
+                                         for x in transcript(rid)]})
+        todo = [c for c in MODELS if not _run_ok(rid, c, lang)]
+        audio = load_audio(_dir(rid) / m["audio"]) if todo else None
+        for k, c in enumerate(todo):
+            update(rid, compare={"step": c})
+            last = [0.0]
+
+            def progress(p: float, k: int = k) -> None:
+                f = (k + p) / len(todo)
+                if f - last[0] >= 0.02:
+                    last[0] = f
+                    update(rid, compare={"progress": round(f, 3)})
+
+            self._run_model(rid, audio, c, lang, progress)
+        update(rid, compare={"status": "ready", "progress": 1, "step": "", "created": _now()})
 
     def _summary(self, rid: str) -> None:
         segs = transcript(rid)
@@ -674,10 +753,19 @@ class Worker:
 WORKER = Worker()
 
 
-def request(rid: str, what: str, when: str, language: str | None = None, summary_again: bool = False) -> dict:
-    """Ask for a transcription (optionally in another language), a summary or an AI review, now or tonight."""
+def request(rid: str, what: str, when: str, language: str | None = None, summary_again: bool = False,
+            model: str | None = None) -> dict:
+    """Ask for a transcription (optionally in another language or with another speech model), a summary,
+    an AI review, or a comparison of the two speech models (now only)."""
     m = meta(rid)
     st = "queued" if when == "now" else "waiting"
+    if what == "compare":
+        if m["status"] != "ready":
+            raise ValueError("Transcribe the recording first.")
+        if m.get("compare", {}).get("status") not in ("queued", "processing"):
+            m = update(rid, compare={"status": "queued", "progress": 0, "step": "", "error": None})
+            WORKER.put("compare", rid)
+        return m
     if what in ("summary", "review"):
         m = update(rid, **{what: {"status": st, "error": None}})
         if st == "queued" and m["status"] == "ready":
@@ -686,9 +774,129 @@ def request(rid: str, what: str, when: str, language: str | None = None, summary
     changes = {"status": st, "progress": 0, "error": None}
     if language in ("auto", "darija", "french"):
         changes["language_mode"] = language
+    if model in MODELS:
+        changes["model_choice"] = model
     if summary_again and m["summary"]["status"] != "none":
         changes["summary"] = {"status": st}
     m = update(rid, **changes)
     if when == "now":
         WORKER.put("transcribe", rid)
     return m
+
+
+# ---------------------------------------------------------------- the two speech models side by side
+def _save_run(rid: str, run: dict) -> None:
+    d = _dir(rid) / "runs"
+    d.mkdir(exist_ok=True)
+    _write(d / f"{run['model']}.json", run)
+
+
+def _run_ok(rid: str, model: str, lang: str) -> bool:
+    r = _read(_dir(rid) / "runs" / f"{model}.json")
+    return bool(r) and r.get("language") == lang
+
+
+_TASHKEEL = re.compile("[\u064B-\u0652\u0670\u0640]")
+_FOLD = str.maketrans("أإآٱىة", "اااايه")
+_PUNCT = ".,;:!?،؛؟…\"'«»()[]{}-–—"
+
+
+def _norm_word(w: str) -> str:
+    """Spelling details that do not count as a difference: case, punctuation, Arabic vowel marks, alef forms."""
+    return _TASHKEEL.sub("", w.strip(_PUNCT).lower()).translate(_FOLD)
+
+
+def _align(a: list[dict], b: list[dict]) -> list[list]:
+    """Rows [start, end, texts of a, texts of b]: the model with fewer, longer pieces gives the rows and
+    each piece of the other one goes to the row it overlaps most (else the nearest one)."""
+    flip = len(a) < len(b)
+    anchor, other = (a, b) if flip else (b, a)
+    rows = [[x["start"], x["end"], [x["auto"]], []] for x in anchor]
+    if not rows:
+        rows = [[x["start"], x["end"], [], []] for x in other]
+        for r, x in zip(rows, other):
+            r[3].append(x["auto"])
+    else:
+        mid = lambda s, e: (s + e) / 2
+        for x in other:
+            best = max(range(len(rows)), key=lambda i: (
+                min(x["end"], rows[i][1]) - max(x["start"], rows[i][0]),
+                -abs(mid(x["start"], x["end"]) - mid(rows[i][0], rows[i][1]))))
+            rows[best][3].append(x["auto"])
+            rows[best][0] = min(rows[best][0], x["start"])
+            rows[best][1] = max(rows[best][1], x["end"])
+    return [[st, en, A, B] if flip else [st, en, B, A] for st, en, A, B in rows]
+
+
+def _differ(a_rows: list[list[str]], b_rows: list[list[str]]) -> tuple[list[list[bool]], list[list[bool]]]:
+    """For each word of each row: does the other model not have it? A row is matched together with its
+    neighbours, because the two models do not cut the speech at the same places."""
+    fa, fb = [[True] * len(r) for r in a_rows], [[True] * len(r) for r in b_rows]
+    for shift in (0, 1, -1):                       # same row first, then the words left over next to it
+        for i in range(len(a_rows)):
+            j = i + shift
+            if not 0 <= j < len(b_rows):
+                continue
+            ia = [k for k, f in enumerate(fa[i]) if f]
+            ib = [k for k, f in enumerate(fb[j]) if f]
+            sm = difflib.SequenceMatcher(None, [_norm_word(a_rows[i][k]) for k in ia],
+                                         [_norm_word(b_rows[j][k]) for k in ib], autojunk=False)
+            for blk in sm.get_matching_blocks():
+                if shift and blk.size < 3:         # across rows only whole phrases count, not stray words
+                    continue
+                for n in range(blk.size):
+                    fa[i][ia[blk.a + n]] = fb[j][ib[blk.b + n]] = False
+    return fa, fb
+
+
+def comparison(rid: str) -> dict:
+    """What each speech model wrote, row by row in time, with the words that differ marked."""
+    from .bidi import render_line
+    from .engines import MODEL_LABELS, choice_of
+
+    m = meta(rid)
+    lang = m.get("language") or "ar"
+    runs = {c: _read(_dir(rid) / "runs" / f"{c}.json") for c in MODELS}
+    runs = {c: r for c, r in runs.items() if r and r.get("language") == lang}
+    out = {"ready": len(runs) == len(MODELS), "current": choice_of(m.get("engine")), "language": lang,
+           "runs": {}, "rows": [], "agreement": None}
+    for c, r in runs.items():
+        words = [w for x in r["segments"] for w in x["auto"].split()]
+        latin = sum(bool(LATIN_RE.search(w)) and not ARABIC_RE.search(w) for w in words)
+        out["runs"][c] = {"label": MODEL_LABELS[c], "engine": r.get("engine"), "words": len(words),
+                          "latin_pct": round(100 * latin / max(len(words), 1)), "processing_s": r.get("processing_s"),
+                          "device": r.get("device"), "created": r.get("created")}
+    if not out["ready"]:
+        return out
+    open_, close_ = "\ue000", "\ue001"
+    rows = [(st, en, " ".join(ta).split(), " ".join(tb).split())
+            for st, en, ta, tb in _align(runs["whisper"]["segments"], runs["cohere"]["segments"])]
+    differ_a, differ_b = _differ([r[2] for r in rows], [r[3] for r in rows])
+    for (st, en, wa, wb), fa, fb in zip(rows, differ_a, differ_b):
+        row = {"start": round(st, 2), "end": round(en, 2)}
+        for key, words, flags in (("whisper", wa, fa), ("cohere", wb, fb)):
+            marked = " ".join(f"{open_}{w}{close_}" if f else w for w, f in zip(words, flags))
+            d, h = render_line(marked, mark_latin=False) if words else ("rtl" if lang == "ar" else "ltr", "")
+            row[key] = {"dir": d, "html": h.replace(open_, '<mark class="dd">').replace(close_, "</mark>"),
+                        "differ": sum(flags)}
+        out["rows"].append(row)
+    flags = [f for side in (differ_a, differ_b) for row in side for f in row]
+    out["agreement"] = round(100 * flags.count(False) / max(len(flags), 1))
+    return out
+
+
+def use_run(rid: str, model: str) -> dict:
+    """Make the transcript the one this speech model wrote (corrections on the current one are replaced)."""
+    if model not in MODELS:
+        raise ValueError("Unknown model")
+    with _lock:
+        r = _read(_dir(rid) / "runs" / f"{model}.json")
+        if not r:
+            raise ValueError("This model has not transcribed the recording yet.")
+        segs = [{"start": x["start"], "end": x["end"], "model": x["model"], "auto": x["auto"], "text": x["auto"],
+                 "edited": False} for x in r["segments"]]
+        _save_transcript(rid, segs)
+        return update(rid, engine=r["engine"], model_choice=model, language=r["language"],
+                      transcribed_at=r.get("created") or _now(), processing_s=r.get("processing_s"),
+                      device=r.get("device"), edits={**counts(segs), "edited_at": None},
+                      review={"status": "none", "pending": 0, "accepted": 0})

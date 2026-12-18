@@ -1,8 +1,10 @@
 """Parallel, resumable, SHA-256-verified model download (for slow or unstable connections).
 
-    .venv\\Scripts\\python -m darija_stt.fast_download large-v3 el-anka qwen
+    .venv\\Scripts\\python -m darija_stt.fast_download speech llm        (the app: speech model + summaries)
+    .venv\\Scripts\\python -m darija_stt.fast_download cohere            (optional second speech model)
 
-Files go to models/hf/<repo>/ . Big files are fetched as 8 MB ranges over several connections,
+"speech" and "cohere" use models that open on request: ask for access on their Hugging Face page, then
+sign in once with "hf auth login". The other files go to models/hf/<repo>/ . Big files are fetched as 8 MB ranges over several connections,
 progress is saved after each range (safe to stop and restart), and the result is checked
 against the SHA-256 published by Hugging Face.
 """
@@ -39,6 +41,13 @@ REPOS = {
     "train-large-v3": [("openai/whisper-large-v3", ["*.json", "*.txt", "model.safetensors"])],
     # CPU LLM for the overnight jobs (clean-up of French words + French minutes), Apache-2.0
     "llm": [("unsloth/Qwen3-4B-Instruct-2507-GGUF", ["Qwen3-4B-Instruct-2507-Q4_K_M.gguf"])],
+    # base model of the optional Cohere engine (4.3 GB), Apache-2.0, no login needed
+    "cohere": [("CohereLabs/cohere-transcribe-2.0", ["*.safetensors", "*.jinja", "*token*.json", "*config.json"])],
+}
+# This project's own models: access on request, so they need a Hugging Face login. They go where the app looks.
+PROJECT = {
+    "speech": ("himibraa/darija-stt-whisper-turbo", ["*.json", "model.bin"], MODELS_DIR / "ft" / "turbo-cafe-avg" / "ct2"),
+    "cohere": ("himibraa/darija-stt-cohere", ["adapter_*"], MODELS_DIR / "cohere" / "cohere2-pl" / "adapter"),
 }
 
 
@@ -169,6 +178,21 @@ def download_repo(repo: str, patterns: list[str], workers: int = 8, seeds: dict 
     return out
 
 
+def download_project(repo: str, patterns: list[str], dest: Path) -> None:
+    """One of this project's models, with the Hugging Face login of this computer (resumes if interrupted)."""
+    from huggingface_hub import snapshot_download
+    from huggingface_hub.errors import GatedRepoError
+
+    try:
+        snapshot_download(repo, allow_patterns=patterns, local_dir=dest)
+    except GatedRepoError:
+        raise SystemExit(f"\nNo access to {repo} yet.\n"
+                         f"  1. Open https://huggingface.co/{repo} and request access.\n"
+                         "  2. Once accepted, sign in here: hf auth login   (Windows: .venv\\Scripts\\hf auth login)\n"
+                         "  3. Run this command again.")
+    print(f"OK {repo} -> {dest}", flush=True)
+
+
 def _seeds() -> dict:
     """Partial downloads left in the Hugging Face cache, keyed by their sha256 (the blob name)."""
     from huggingface_hub import constants
@@ -183,6 +207,10 @@ def _seeds() -> dict:
 
 if __name__ == "__main__":
     seeds = _seeds()
-    for group in sys.argv[1:] or ["large-v3"]:
-        for repo, pats in REPOS[group]:
+    for group in sys.argv[1:] or ["speech", "llm"]:
+        if group not in REPOS and group not in PROJECT:
+            raise SystemExit(f"Unknown model '{group}'. Use: {', '.join(sorted({*REPOS, *PROJECT}))}")
+        if group in PROJECT:                        # first: a missing access shows before the big download
+            download_project(*PROJECT[group])
+        for repo, pats in REPOS.get(group, []):
             download_repo(repo, pats, seeds=seeds)

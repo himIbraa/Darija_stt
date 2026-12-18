@@ -63,11 +63,13 @@ const ICON = {
   redo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2-4.9"/><path d="M19 4v4h-4"/></svg>',
   upload: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5V4.5M7.5 9L12 4.5 16.5 9M5 19.5h14"/></svg>',
   link: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+  compare: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="7" height="15" rx="1.6"/><rect x="13.5" y="4.5" width="7" height="15" rx="1.6"/></svg>',
   copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg>',
 };
 
 const S = {
   recs: [], queue: {}, etag: "", settings: null, view: "", rec: null, editing: false, dirty: false, reviewing: false,
+  comparing: false, cmp: null, cmpKey: "",
   gloss: null, glossDirty: false, back: "#/", here: location.hash || "#/", capture: null,
   filter: JSON.parse(localStorage.getItem("stt-filter") || "null") || { change: "all", lang: "any", status: "any", summary: "any", reviewed: "any" },
 };
@@ -115,6 +117,16 @@ const SOURCE = () => ({ mic: t("Microphone"), file: t("File"), youtube: "YouTube
 const LANGNAME = () => ({ ar: t("Darija + French"), fr: t("French") });
 const MODE = () => ({ auto: t("Detect French or Darija"), darija: t("Darija + French"), french: t("French only") });
 
+/* speech models: "whisper" (our fine-tuned Whisper turbo) and "cohere" (fine-tuned Cohere Transcribe 2.0) */
+const MODELS = () => S.settings?.models || [];
+const modelOn = (id) => MODELS().some((x) => x.id === id && x.available);
+const bothModels = () => modelOn("whisper") && modelOn("cohere");
+const MODEL_HINT = () => ({ whisper: t("Fast, runs well on a processor"), cohere: t("Most accurate, best with a graphics card") });
+const modelName = (id) => (id === "cohere" ? "Cohere" : "Whisper");
+const modelOf = (m) => (m.engine ? (m.engine.startsWith("cohere") ? "cohere" : "whisper") : (m.model_choice || S.settings?.model || "whisper"));
+const modelSelect = (attr, cur) => `<label class="field"><span>${esc(t("Speech model"))}</span><select ${attr}>${MODELS().filter((x) => x.available)
+  .map((x) => `<option value="${x.id}" ${x.id === cur ? "selected" : ""}>${esc(x.label)} · ${esc(MODEL_HINT()[x.id])}</option>`).join("")}</select></label>`;
+
 function statusOf(m) {
   if (m.status === "processing") return { cls: "busy", icon: "busy", text: t("Transcribing {p} %", { p: Math.round((m.progress || 0) * 100) }) };
   if (m.status === "queued") return { cls: "busy", icon: "busy", text: t("In line") };
@@ -122,6 +134,7 @@ function statusOf(m) {
   if (m.status === "failed") return { cls: "fail", icon: "fail", text: t("Failed") };
   if (m.summary?.status === "processing") return { cls: "busy", icon: "busy", text: t("Writing summary") };
   if (m.review?.status === "processing") return { cls: "busy", icon: "busy", text: t("AI review {p} %", { p: Math.round((m.review.progress || 0) * 100) }) };
+  if (m.compare?.status === "processing") return { cls: "busy", icon: "busy", text: t("Comparing {p} %", { p: Math.round((m.compare.progress || 0) * 100) }) };
   if (m.review?.pending) return { cls: "todo", icon: "ai", text: t("{n} to review", { n: m.review.pending }) };
   return { cls: "ok", icon: "ok", text: t("Ready") };
 }
@@ -594,6 +607,7 @@ function showNew() {
         <label class="field"><span>${esc(t("Name"))}</span><input id="capTitle" maxlength="120"></label>
         <label class="field"><span>${esc(t("Language"))}</span>
           <select id="capLang">${Object.entries(MODE()).map(([k, v]) => `<option value="${k}" ${k === lng ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+        ${bothModels() ? modelSelect('id="capModel"', S.settings?.model || "whisper") : ""}
       </div>
       <div class="opts">
         <label class="switch"><input type="checkbox" id="capSummary" ${S.settings?.summary_overnight ? "checked" : ""}><span class="track"></span><span>${esc(t("Write a French summary"))}<small>${esc(t("Summary, decisions and actions."))}</small></span></label>
@@ -773,10 +787,11 @@ async function submitCapture(when) {
   const label = when === "now" ? now : night, old = label.innerHTML;
   label.textContent = c.kind === "youtube" ? t("Downloading the video…") : t("Uploading…");
   const title = $("#capTitle").value.trim(), language = $("#capLang").value, summary = $("#capSummary").checked, review = $("#capReview").checked;
+  const model = $("#capModel")?.value || "";
   try {
     let m;
     if (c.kind === "youtube") {
-      m = await api.post("/api/recordings/youtube", { url: c.url, start: c.start, duration: c.duration, title, language, when, summary });
+      m = await api.post("/api/recordings/youtube", { url: c.url, start: c.start, duration: c.duration, title, language, when, summary, model });
     } else {
       const fd = new FormData();
       if (c.kind === "mic") fd.append("file", c.blob, `voice-note.${c.ext}`);
@@ -786,6 +801,7 @@ async function submitCapture(when) {
       fd.append("language", language);
       fd.append("when", when);
       fd.append("summary", summary ? "true" : "false");
+      fd.append("model", model);
       m = await api.post("/api/recordings", fd, true);
     }
     if (review) await api.post(`/api/recordings/${m.id}/process`, { what: "review", when });
@@ -809,7 +825,7 @@ function stopAudio() {
 
 async function showRecording(id) {
   S.view = "rec";
-  S.editing = S.dirty = S.reviewing = false;
+  S.editing = S.dirty = S.reviewing = S.comparing = false;
   try { S.rec = await api.get(`/api/recordings/${id}`); }
   catch (_) {
     S.rec = null;
@@ -824,6 +840,7 @@ function metaChips(m) {
   if (m.duration_s) out.push(`<span class="fact">${esc(dur(m.duration_s))}</span>`);
   out.push(`<span class="fact">${esc(SOURCE()[m.source] || m.source)}</span>`);
   out.push(`<span class="fact">${esc(m.language ? LANGNAME()[m.language] : MODE()[m.language_mode])}</span>`);
+  if (m.engine || bothModels()) out.push(`<span class="fact" title="${esc(t("Speech model"))}">${esc(modelName(modelOf(m)))}</span>`);
   return out.join("") + statusChip(m) + provenance(m, true);
 }
 
@@ -914,11 +931,12 @@ async function transcribeAgain() {
   const warn = m.edits?.segments_changed ? t("The new transcript replaces the current one, including the corrections.") : t("The new transcript replaces the current one.");
   const v = await dialog(t("Transcribe again"), `<p class="dialog-text">${esc(warn)}</p>
     <label class="field"><span>${esc(t("Language"))}</span><select name="language">${Object.entries(MODE()).map(([k, x]) => `<option value="${k}" ${k === m.language_mode ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label>
+    ${bothModels() ? modelSelect('name="model"', modelOf(m)) : ""}
     ${m.summary?.status === "ready" ? `<label class="switch"><input type="checkbox" name="summary_again" checked><span class="track"></span><span>${esc(t("Write the French summary again"))}</span></label>` : ""}
     <div class="seg-ctl" role="radiogroup" aria-label="${esc(t("When"))}"><label><input type="radio" name="when" value="now" checked><span>${esc(t("Now"))}</span></label><label><input type="radio" name="when" value="tonight"><span>${esc(t("Tonight"))}</span></label></div>`,
   t("Transcribe again"));
   if (!v) return;
-  await api.post(`/api/recordings/${m.id}/process`, { what: "transcript", when: v.when || "now", language: v.language, summary_again: !!v.summary_again });
+  await api.post(`/api/recordings/${m.id}/process`, { what: "transcript", when: v.when || "now", language: v.language, summary_again: !!v.summary_again, model: v.model || null });
   toast(v.when === "tonight" ? t("Added to tonight's queue.") : t("Transcribing again."));
   await reloadRecording();
   refresh(true);
@@ -930,6 +948,8 @@ function renderDoc() {
   const { meta: m, segments, dir } = S.rec;
   if (m.status !== "ready") { body.innerHTML = stateHTML(m); wireState(); return; }
   if (!segments.length) { body.innerHTML = `<div class="state-card"><h2>${esc(t("No speech found"))}</h2><p>${esc(t("The recording seems silent. Check the microphone or the file."))}</p></div>`; return; }
+  if (S.comparing) return renderCompare();
+  $(".rec-body")?.classList.remove("comparing");
   if (S.reviewing && segments.some((s) => s.diff)) return renderReview();
   S.reviewing = false;
   const pending = segments.filter((s) => s.diff).length;
@@ -937,10 +957,12 @@ function renderDoc() {
     ${pending ? `<div class="banner">${ICON.ai}<p>${esc(tn(pending, "The AI suggests a change on {n} line. Nothing changes until you accept.", "The AI suggests changes on {n} lines. Nothing changes until you accept."))}</p><button class="btn btn-primary btn-sm" id="openReview">${esc(t("Review"))}</button></div>` : ""}
     <div class="doc-tools">
       <p class="hint">${esc(tn(segments.length, "{n} line", "{n} lines"))}. ${esc(t("Select a time to listen from there."))}</p>
-      <button class="btn btn-sm" id="editBtn">${ICON.edit}<span>${esc(t("Correct transcript"))}</span></button>
+      <div class="row">${bothModels() ? `<button class="btn btn-sm" id="cmpBtn">${ICON.compare}<span>${esc(t("Compare Whisper and Cohere"))}</span></button>` : ""}
+      <button class="btn btn-sm" id="editBtn">${ICON.edit}<span>${esc(t("Correct transcript"))}</span></button></div>
     </div>
     <div class="transcript" id="tr" dir="${dir}">${segments.map((s, i) => segRow(s, i)).join("")}</div>`;
   $("#editBtn").addEventListener("click", startEditing);
+  $("#cmpBtn")?.addEventListener("click", openCompare);
   const ob = $("#openReview");
   if (ob) ob.addEventListener("click", () => { S.reviewing = true; renderDoc(); });
   $("#tr").addEventListener("click", seekFromClick);
@@ -985,6 +1007,90 @@ function renderReview() {
   $("#rejAll").addEventListener("click", () => act(null, "reject"));
   $("#revDone").addEventListener("click", () => { S.reviewing = false; renderDoc(); });
   $(".transcript.review").addEventListener("click", seekFromClick);
+}
+
+/* Whisper and Cohere side by side: rows in time, words that differ highlighted */
+async function openCompare() {
+  const m = S.rec.meta;
+  S.comparing = true;
+  if (!["ready", "queued", "processing"].includes(m.compare?.status)) await startCompare();
+  else renderDoc();
+}
+async function startCompare() {
+  try { S.rec.meta = await api.post(`/api/recordings/${S.rec.meta.id}/process`, { what: "compare", when: "now" }); }
+  catch (e) { S.comparing = false; toast(e.message, true); }
+  S.cmp = null;
+  renderDoc();
+  $("#metaLine").innerHTML = metaChips(S.rec.meta);
+  refresh(true);
+}
+function closeCompare() {
+  S.comparing = false;
+  renderDoc();
+}
+async function renderCompare() {
+  const body = $("#docBody"), m = S.rec.meta, c = m.compare || {};
+  $(".rec-body")?.classList.add("comparing");
+  const head = (sub) => `<div class="review-head"><div><h2>${esc(t("Whisper and Cohere side by side"))}</h2>${sub ? `<p class="hint">${esc(sub)}</p>` : ""}</div>
+    <div class="row"><button class="btn btn-ghost btn-sm" id="cmpDone">${esc(t("Back to transcript"))}</button></div></div>`;
+  const wire = () => $("#cmpDone")?.addEventListener("click", closeCompare);
+  if (c.status === "queued" || c.status === "processing") {
+    const p = Math.round((c.progress || 0) * 100), run = c.status === "processing";
+    body.innerHTML = head("") + `<div class="state-card" aria-live="polite">${ICON.busy}
+      <h2 id="cmpTitle">${esc(!run ? t("In line") : c.step ? t("{m} is transcribing", { m: modelName(c.step) }) : t("Preparing"))}</h2>
+      <p id="cmpText">${esc(run ? t("{p} % done. Only the model that has not transcribed this recording yet runs.", { p }) : t("Another job is running. This one starts right after it."))}</p>
+      <div class="meter"><i id="cmpMeter" style="width:${run ? p : 0}%"></i></div></div>`;
+    return wire();
+  }
+  if (c.status === "failed") {
+    body.innerHTML = head("") + `<div class="state-card fail">${ICON.fail}<h2>${esc(t("The comparison failed"))}</h2><p>${esc(c.error || "")}</p>
+      <button class="btn btn-primary" id="cmpAgain">${esc(t("Try again"))}</button></div>`;
+    wire();
+    return $("#cmpAgain").addEventListener("click", startCompare);
+  }
+  const key = [m.id, c.created, m.engine, m.transcribed_at, m.language].join("|");
+  if (!S.cmp || S.cmpKey !== key) {
+    body.innerHTML = head("") + `<p class="hint">${esc(t("Loading…"))}</p>`;
+    wire();
+    try { S.cmp = await api.get(`/api/recordings/${m.id}/compare`); S.cmpKey = key; }
+    catch (e) { return toast(e.message, true); }
+    if (!S.comparing || S.rec?.meta.id !== m.id) return;
+  }
+  const d = S.cmp;
+  if (!d.ready) {
+    body.innerHTML = head("") + `<div class="state-card"><p>${esc(t("The comparison is out of date. Compare again to run the missing model."))}</p>
+      <button class="btn btn-primary" id="cmpAgain">${esc(t("Compare again"))}</button></div>`;
+    wire();
+    return $("#cmpAgain").addEventListener("click", startCompare);
+  }
+  const card = (id) => {
+    const r = d.runs[id], cur = d.current === id;
+    const facts = [tn(r.words, "{n} word", "{n} words"), t("{p} % in Latin letters", { p: r.latin_pct })];
+    if (r.processing_s) facts.push(t(r.device === "cuda" ? "{s} s on the graphics card" : "{s} s on the processor", { s: Math.round(r.processing_s) }));
+    return `<div class="cmp-card${cur ? " is-cur" : ""}"><div class="cmp-name"><h3>${esc(modelName(id))}</h3>${cur ? `<span class="state ok">${ICON.ok}${esc(t("Current transcript"))}</span>` : ""}</div>
+      <p class="hint">${esc(facts.join(" · "))}</p>${cur ? "" : `<button class="btn btn-sm" data-use="${id}">${esc(t("Use this transcript"))}</button>`}</div>`;
+  };
+  const cell = (x, label) => `<p class="seg-text cmp-cell" dir="${x.dir}" data-label="${label}">${x.html || '<span class="hint">—</span>'}</p>`;
+  body.innerHTML = head(t("Words that differ are highlighted. The two agree on {p} % of the words.", { p: d.agreement })) + `
+    <div class="cmp" id="cmp" dir="ltr">
+      <div class="cmp-row cmp-top"><span></span>${card("whisper")}${card("cohere")}</div>
+      ${d.rows.map((r, i) => `<div class="cmp-row" data-i="${i}">
+        <button class="t" data-seek="${r.start}" aria-label="${esc(t("Play from {t}", { t: clock(r.start) }))}">${clock(r.start)}</button>
+        ${cell(r.whisper, "Whisper")}${cell(r.cohere, "Cohere")}</div>`).join("")}
+    </div>`;
+  wire();
+  $("#cmp").addEventListener("click", seekFromClick);
+  $$("[data-use]").forEach((b) => b.addEventListener("click", async () => {
+    const id = b.dataset.use;
+    if (m.edits?.segments_changed && !(await confirmDlg(t("Use the {m} transcript", { m: modelName(id) }), t("Your corrections on the current transcript will be replaced."), t("Use it"), false))) return;
+    try { S.rec = await api.post(`/api/recordings/${m.id}/use`, { model: id }); }
+    catch (e) { return toast(e.message, true); }
+    S.comparing = false;
+    toast(t("Now using the {m} transcript.", { m: modelName(id) }));
+    renderDoc(); renderInspector();
+    $("#metaLine").innerHTML = metaChips(S.rec.meta);
+    refresh(true);
+  }));
 }
 
 function stateHTML(m) {
@@ -1054,7 +1160,7 @@ function detailsTab(m) {
     [t("Edited by a person"), e.human_lines || 0],
     [t("AI fixes accepted"), e.ai_lines || 0],
     [t("Last change"), e.edited_at ? dateTime(e.edited_at) : "—"],
-    [t("Speech model"), m.engine || "—"],
+    [t("Speech model"), m.engine ? `${modelName(modelOf(m))} (${m.engine})` : "—"],
     [t("Processed on"), m.device ? (m.device === "cuda" ? t("Graphics card") : t("Processor")) : "—"],
     [t("Processing time"), m.processing_s ? `${Math.round(m.processing_s)} s` : "—"],
   ];
@@ -1094,7 +1200,7 @@ async function reloadRecording() {
 }
 function liveUpdate(m) {
   const old = S.rec.meta;
-  const key = (x) => [x.status, x.summary?.status, x.review?.status, x.review?.pending, x.title].join("|");
+  const key = (x) => [x.status, x.summary?.status, x.review?.status, x.review?.pending, x.title, x.compare?.status, x.compare?.step, x.engine].join("|");
   if (key(old) !== key(m)) { if (!S.editing) reloadRecording(); return; }
   if (m.status === "processing" && m.progress !== old.progress) {
     const p = Math.round((m.progress || 0) * 100);
@@ -1105,13 +1211,20 @@ function liveUpdate(m) {
     $("#metaLine").innerHTML = metaChips(m);
   }
   if (m.review?.status === "processing" && m.review.progress !== old.review?.progress) { S.rec.meta = m; if (inspectorTab === "review") renderInspector(); }
+  if (m.compare?.status === "processing" && m.compare.progress !== old.compare?.progress) {
+    const p = Math.round((m.compare.progress || 0) * 100), meter = $("#cmpMeter"), txt = $("#cmpText");
+    if (meter) meter.style.width = `${p}%`;
+    if (txt) txt.textContent = t("{p} % done. Only the model that has not transcribed this recording yet runs.", { p });
+    S.rec.meta = m;
+    $("#metaLine").innerHTML = metaChips(m);
+  }
 }
 
 /* ------------------------------------------------------------------ the player dock with its waveform */
 function setupDock() {
   audio = $("#audio");
   const m = S.rec.meta, btn = $("#playBtn"), cv = $("#waveCv"), wave = $("#wave"), time = $("#ptime");
-  let total = m.duration_s || 0, peaks = [], lastIdx = -1, raf = 0;
+  let total = m.duration_s || 0, peaks = [], lastEl = null, raf = 0;
   const draw = () => {
     if (!cv.isConnected) return;
     const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
@@ -1140,14 +1253,15 @@ function setupDock() {
     time.textContent = `${clock(now)} / ${clock(total || audio.duration || 0)}`;
     wave.setAttribute("aria-valuenow", String(Math.round(now)));
     wave.setAttribute("aria-valuetext", clock(now));
-    const segs = S.rec?.segments || [];
+    const cmp = S.comparing && $("#cmp") && S.cmp?.rows ? S.cmp.rows : null;
+    const segs = cmp || S.rec?.segments || [];
     let idx = -1;
     if (!(audio.paused && now === 0)) for (let i = 0; i < segs.length; i++) { if (now >= segs[i].start - 0.05) idx = i; else break; }
-    if (idx !== lastIdx) {
-      $$(".seg.is-now").forEach((e) => e.classList.remove("is-now"));
-      const el = idx >= 0 ? $(`#tr .seg[data-i="${idx}"]`) : null;
+    const el = idx >= 0 ? $(cmp ? `#cmp .cmp-row[data-i="${idx}"]` : `#tr .seg[data-i="${idx}"]`) : null;
+    if (el !== lastEl) {
+      $$(".seg.is-now, .cmp-row.is-now").forEach((e) => e.classList.remove("is-now"));
       if (el) { el.classList.add("is-now"); if (!audio.paused && !S.editing) el.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
-      lastIdx = idx;
+      lastEl = el;
     }
     draw();
   };
@@ -1438,10 +1552,14 @@ async function showSettings() {
       <section class="set-row"><div><h2>${esc(t("Tonight's queue"))}</h2><p class="hint">${esc(t("Long meetings wait for the night, so the server stays fast during the day."))}</p></div>
         <div class="stack"><label class="field narrow"><span>${esc(t("Start time"))}</span><input type="time" name="nightly" value="${esc(st.nightly)}" required></label>
           <label class="switch"><input type="checkbox" name="summary_overnight" ${st.summary_overnight ? "checked" : ""}><span class="track"></span><span>${esc(t("Write a French summary by default"))}<small>${esc(t("Pre-ticks the summary option for new recordings."))}</small></span></label></div></section>
+      <section class="set-row"><div><h2>${esc(t("Speech model"))}</h2><p class="hint">${esc(t("Which model transcribes new recordings. Each recording can use the other one, and the two can be compared."))}</p></div>
+        <div class="stack"><div class="seg-ctl" role="radiogroup" aria-label="${esc(t("Speech model"))}">${(st.models || []).map((x) => radio("model", x.id, x.label, st.model, !x.available)).join("")}</div>
+          <p class="hint">${esc(t("On the CAFE test Cohere gets fewer words wrong (39.5 % against 48.5 % for Whisper) and keeps more French words in Latin letters. Whisper is lighter for a server without a graphics card."))}</p>
+          ${(st.models || []).filter((x) => !x.available).map((x) => `<p class="hint">${esc(x.label)}: ${esc(t(x.why || "Not available here"))}</p>`).join("")}</div></section>
       <section class="set-row"><div><h2>${esc(t("Transcription language"))}</h2><p class="hint">${esc(t("Default for new recordings. Each recording can use another one."))}</p></div>
         <label class="field medium"><span>${esc(t("Default"))}</span><select name="language">${Object.entries(MODE()).map(([k, v]) => `<option value="${k}" ${k === st.language ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label></section>
       <section class="set-row"><div><h2>${esc(t("This server"))}</h2></div>
-        <dl class="kv"><dt>${esc(t("Speech model"))}</dt><dd>${esc(st.model)}</dd><dt>${esc(t("Recordings"))}</dt><dd>${st.recordings}</dd>
+        <dl class="kv"><dt>${esc(t("Speech model"))}</dt><dd>${esc((st.models || []).filter((x) => x.available).map((x) => `${x.label} (${x.engine})`).join(", "))}</dd><dt>${esc(t("Recordings"))}</dt><dd>${st.recordings}</dd>
           <dt>${esc(t("Edited by a person"))}</dt><dd>${st.corrected}</dd><dt>${esc(t("Storage used"))}</dt><dd>${st.storage_mb >= 1000 ? (st.storage_mb / 1000).toFixed(1) + " GB" : st.storage_mb + " MB"}</dd></dl></section>
       <div class="sticky-actions"><span class="hint">${esc(t("Language and appearance apply at once."))}</span>
         <button type="button" class="btn btn-ghost" id="setCancel">${esc(t("Cancel"))}</button>
@@ -1456,7 +1574,8 @@ async function showSettings() {
     const f = e.target;
     try {
       const device = f.querySelector('input[name="device"]:checked')?.value || "auto";
-      const saved = await api.put("/api/settings", { nightly: f.nightly.value, language: f.language.value, summary_overnight: f.summary_overnight.checked, device });
+      const model = f.querySelector('input[name="model"]:checked')?.value || "whisper";
+      const saved = await api.put("/api/settings", { nightly: f.nightly.value, language: f.language.value, summary_overnight: f.summary_overnight.checked, device, model });
       S.settings = { ...S.settings, ...saved };
       toast(t("Settings saved."));
       refresh(true);

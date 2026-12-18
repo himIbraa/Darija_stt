@@ -1,0 +1,17 @@
+# Optional second speech model: Cohere Transcribe 2.0 + the Darija adapter (darija_stt/cohere_worker.py).
+# It needs PyTorch, so it has its OWN environment, .venv-torch; the app's .venv stays without PyTorch.
+# Windows: setup.ps1 -Cohere does all of this. By hand (Linux paths):
+#   python3 -m venv .venv-torch
+#   .venv-torch/bin/pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128    (NVIDIA card)
+#   .venv-torch/bin/pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu      (no card)
+#   .venv-torch/bin/pip install -r requirements-cohere.txt
+# An environment elsewhere: set DARIJA_STT_TORCH_PYTHON to its python.
+transformers==5.27.1
+peft==0.22.0
+accelerate==1.16.0
+safetensors==0.8.0
+faster-whisper==1.2.1     # its voice detector cuts the audio at pauses
+av==16.1.0
+librosa==1.0.1
+soundfile==0.14.0
+numpy

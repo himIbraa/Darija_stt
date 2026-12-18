@@ -26,7 +26,10 @@
    between 22:00 and 06:00 on 6 threads (more vCPU = more meetings).
 
  Accuracy on 23 min of Algerian Darija + French podcasts (CAFE, human transcripts, never trained on):
-   ft-turbo-cafe-avg (this product)    WER 48.5%   CER 24.1%   French words kept in Latin 52%
+   ft-turbo-cafe-avg (default)         WER 48.5%   CER 24.0%   French words kept in Latin 52%
+   cohere-2.0-darija (optional)        WER 39.5%   CER 18.6%   French words kept in Latin 67%
+     Cohere needs PyTorch and works best with a graphics card; its CPU speed is not measured.
+     See INSTALL.md, "Adding the Cohere model".
    Whisper large-v3, not fine-tuned    WER 63.6%   CER 41.1%   French words kept in Latin 17%
 
  OS: Ubuntu 22.04 / 24.04 recommended. Windows Server also works (section 7).
@@ -37,8 +40,10 @@
  a) Python 3.12 (3.10 - 3.12 work). Ubuntu 24.04 has 3.12, Ubuntu 22.04 has 3.10: both OK.
  b) Python packages listed in requirements-server.txt (about 450 MB). No PyTorch needed.
  c) ffmpeg (Linux: apt install ffmpeg) for microphone recordings in the web page.
- d) The models, copied from this PC by package_for_server.ps1 (section 2). Keep the folder names:
+ d) The models, copied from this PC by package_for_server.ps1 (section 2), or downloaded on the server with
+    python -m darija_stt.fast_download speech llm   (INSTALL.md). Keep the folder names:
     models/ft/turbo-cafe-avg/ct2/                                0.8 GB   speech model (required)
+        https://huggingface.co/himibraa/darija-stt-whisper-turbo  (access on request)
     models/hf/unsloth--Qwen3-4B-Instruct-2507-GGUF/              2.5 GB   French summaries (optional)
         https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF  (file Qwen3-4B-Instruct-2507-Q4_K_M.gguf)
  e) config/glossary.json (company terms) and config/auto_lexicon.json (automatic French spellings).
@@ -204,6 +209,7 @@
  graphics card / automatic, tonight's queue start time, French summary by default, default language.
  Saved in config/settings.json. Environment variables for the administrator:
    DARIJA_STT_ENGINE=ft-turbo-cafe-avg      speech model (default: this one)
+   DARIJA_STT_TORCH_PYTHON=/path/python     Python with PyTorch for Cohere (default: .venv-torch)
    DARIJA_STT_DEVICE=auto | cpu | cuda      overrides the page's Processing setting
    DARIJA_STT_CPU_THREADS=6                 speech threads (default: half the vCPUs, max 6)
    DARIJA_STT_LLM_THREADS=8                 summary threads (default: half the vCPUs)

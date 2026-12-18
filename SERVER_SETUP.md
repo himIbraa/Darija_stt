@@ -38,6 +38,10 @@ scp -r dist\darija-stt  USER@SERVER_IP:/opt/
 ```
 
 > Without French summaries the folder is 0.8 GB: `.\package_for_server.ps1 -Models ft-turbo-cafe-avg`
+>
+> With the optional Cohere speech model: `.\package_for_server.ps1 -Models ft-turbo-cafe-avg,llm,cohere` (about 7.5 GB). It also needs PyTorch on the server: see [Adding the Cohere model](INSTALL.md#adding-the-cohere-model-optional). Its speed on a processor has not been measured.
+
+If the server has internet access, you can skip this step and install from GitHub and Hugging Face directly: see [INSTALL.md](INSTALL.md#linux-server-ubuntu).
 
 ---
 
@@ -56,7 +60,7 @@ pip install -r requirements-server.txt --extra-index-url https://abetlen.github.
 sudo chown -R $USER /opt/darija-stt     # the app writes the recordings to /opt/darija-stt/library
 ```
 
-- This downloads about 450 MB of Python packages. PyTorch is not needed.
+- This downloads about 450 MB of Python packages. PyTorch is not needed for the Whisper model.
 - The `--extra-index-url` gives a ready-made build of the summary engine, so nothing has to compile.
 
 ### Quick test from the command line

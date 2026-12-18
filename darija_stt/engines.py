@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import gc
+import json
 import os
 import re
 import time
@@ -52,6 +53,29 @@ ENGINES: dict[str, dict] = {
               "servers (60 s of audio in ~27 s on 6 CPU cores).",
     ),
 }
+
+
+# Cohere Transcribe 2.0 (Apache-2.0) + our LoRA (CAFE x3 + CAFE-large pseudo-labels, 2026-12-17):
+# WER 39.5 % on the CAFE test against 48.5 % for ft-turbo-cafe-avg. It needs PyTorch, so it runs in a
+# separate process (darija_stt/cohere_worker.py) with a Python that has PyTorch: see torch_python().
+# The adapter is published at https://huggingface.co/himibraa/darija-stt-cohere
+COHERE_ENGINE = "cohere-2.0-darija"
+ENGINES[COHERE_ENGINE] = dict(
+    kind="cohere", model=str(MODELS_DIR / "hf" / "CohereLabs--cohere-transcribe-2.0"),
+    adapter=str(MODELS_DIR / "cohere" / "cohere2-pl" / "adapter"),
+    notes="Cohere Transcribe 2.0 (Apache-2.0, 2B) fine-tuned on Algerian Darija + French (CAFE). The most "
+          "accurate on the CAFE test (WER 39.5 %); best on a graphics card.",
+)
+
+
+def torch_python() -> str | None:
+    """A Python with PyTorch for Cohere: DARIJA_STT_TORCH_PYTHON, else the .venv-torch environment."""
+    from pathlib import Path
+
+    root = MODELS_DIR.parent
+    cands = [os.environ.get("DARIJA_STT_TORCH_PYTHON", ""), str(root / ".venv-torch" / "Scripts" / "python.exe"),
+             str(root / ".venv-torch" / "bin" / "python")]
+    return next((c for c in cands if c and Path(c).is_file()), None)
 
 
 def _add_finetuned() -> None:
@@ -115,8 +139,8 @@ def pick_device() -> tuple[str, str]:
 
 
 PRODUCT_DEFAULT = "ft-turbo-cafe-avg"   # best on the CAFE test (WER 48.5 %), turbo size: runs on CPU
-MISSING_MODEL = ("The speech model is missing. Download turbo-cafe-avg-ct2.zip from the project's GitHub "
-                 "Release and unzip it into models/ft/turbo-cafe-avg/ (you get models/ft/turbo-cafe-avg/ct2/model.bin). "
+MISSING_MODEL = ("The speech model is missing. Request access at https://huggingface.co/himibraa/darija-stt-whisper-turbo, "
+                 "sign in with: hf auth login, then run: python -m darija_stt.fast_download speech. "
                  "No restart needed: transcribe again.")
 
 
@@ -134,6 +158,34 @@ def product_engine() -> str:
     return (ft or [e for e in ("whisper-large-v3-turbo", "whisper-large-v3") if e in avail] or [PRODUCT_DEFAULT])[0]
 
 
+# What a person chooses in the page: "whisper" (our fine-tuned Whisper turbo) or "cohere".
+MODEL_CHOICES = ("whisper", "cohere")
+MODEL_LABELS = {"whisper": "Whisper", "cohere": "Cohere"}
+
+
+def engine_for(choice: str | None) -> str:
+    return COHERE_ENGINE if choice == "cohere" else product_engine()
+
+
+def choice_of(engine: str | None) -> str:
+    return "cohere" if engine and ENGINES.get(engine, {}).get("kind") == "cohere" else "whisper"
+
+
+def models_info() -> list[dict]:
+    """The two choices for the page: which engine each one is, and whether it can run here."""
+    avail = available_engines()
+    out = []
+    for c in MODEL_CHOICES:
+        eng = engine_for(c)
+        ok = eng in avail
+        why = ""
+        if not ok and c == "cohere":
+            why = ("The PyTorch environment for Cohere is not installed (see INSTALL.md)." if not torch_python() else
+                   "The Cohere model is not downloaded (see INSTALL.md).")
+        out.append({"id": c, "label": MODEL_LABELS[c], "engine": eng, "available": ok, "why": why})
+    return out
+
+
 def available_engines() -> list[str]:
     """Engines whose weights are already on disk (so the UI never triggers a surprise multi-GB download)."""
     from pathlib import Path
@@ -141,6 +193,10 @@ def available_engines() -> list[str]:
     out = []
     for name, spec in ENGINES.items():
         if not Path(spec["model"]).is_dir():
+            continue
+        if spec["kind"] == "cohere":
+            if any(Path(spec["model"]).glob("*.safetensors")) and Path(spec["adapter"]).is_dir() and torch_python():
+                out.append(name)
             continue
         if spec["kind"] == "qwen":
             try:
@@ -213,6 +269,12 @@ class WhisperEngine(_Engine):
             self.model = WhisperModel(model, device="cpu", compute_type="int8", cpu_threads=threads)
         self.device = device
         print(f"[{name}] running on {device}" + (f" ({threads} threads)" if device == "cpu" else ""))
+
+    def detect_language(self, audio) -> str:
+        """"fr" only if the first 45 s are clearly French, else "ar" (Darija + French)."""
+        code, prob, _ = self.model.detect_language(audio=audio[: SAMPLE_RATE * 45], vad_filter=True,
+                                                   language_detection_segments=2)
+        return "fr" if code == "fr" and prob >= 0.6 else "ar"
 
     def count_tokens(self, text: str) -> int:
         return len(self.model.hf_tokenizer.encode(" " + text, add_special_tokens=False).ids)
@@ -304,6 +366,107 @@ class QwenEngine(_Engine):
         del self.model
 
 
+class CohereEngine(_Engine):
+    """Cohere Transcribe 2.0 + LoRA, run by darija_stt/cohere_worker.py in a Python that has PyTorch.
+    The model stays loaded in that process until unload() (the single-slot cache below)."""
+
+    def __init__(self, name: str, spec: dict):
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+
+        py = torch_python()
+        if not py:
+            raise RuntimeError("Cohere needs a Python environment with PyTorch. Set DARIJA_STT_TORCH_PYTHON "
+                               "to its python executable (see requirements-cohere.txt).")
+        self.name = name
+        self.log = Path(tempfile.gettempdir()) / "darija-stt-cohere.log"
+        env = {**os.environ, "USE_HUB_KERNELS": "0", "HF_HUB_OFFLINE": "1", "HF_HUB_DISABLE_PROGRESS_BARS": "1",
+               "TRANSFORMERS_VERBOSITY": "error"}
+        worker = Path(__file__).with_name("cohere_worker.py")
+        print(f"[{name}] starting {py}")
+        self._logf = open(self.log, "w", encoding="utf-8")
+        self.proc = subprocess.Popen(
+            [py, "-I", str(worker), "--model", spec["model"], "--adapter", spec["adapter"], "--device", device_setting()],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self._logf, text=True, encoding="utf-8",
+            env=env, cwd=str(MODELS_DIR.parent),
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0)
+        msg = self._read()
+        self.device = msg.get("device", "cpu")
+        print(f"[{name}] running on {self.device} ({msg.get('dtype')}), loaded in {msg.get('load_s')} s")
+
+    def alive(self) -> bool:
+        return self.proc.poll() is None
+
+    def _read(self) -> dict:
+        while True:
+            line = self.proc.stdout.readline()
+            if not line:                                   # the process ended: say why
+                self.proc.wait(timeout=10)
+                tail = ""
+                try:
+                    tail = self.log.read_text(encoding="utf-8", errors="replace").strip().splitlines()[-1]
+                except Exception:
+                    pass
+                raise RuntimeError(f"Cohere stopped ({tail or 'exit code ' + str(self.proc.returncode)}). Log: {self.log}")
+            if line.startswith("@@"):
+                msg = json.loads(line[2:])
+                if "error" in msg:
+                    raise RuntimeError(msg["error"])
+                return msg
+
+    def detect_language(self, audio) -> None:
+        return None                                      # Cohere detects it itself (automatic mode)
+
+    def transcribe(self, audio, *, language, context="", progress=None) -> Result:
+        import tempfile
+
+        from .glossary import ARABIC_RE, LATIN_RE
+
+        t0 = time.perf_counter()
+        fd, tmp = tempfile.mkstemp(suffix=".npy")
+        os.close(fd)
+        try:
+            np.save(tmp, np.asarray(audio, dtype=np.float32))
+            # Darija: automatic mode, as the adapter was trained (it keeps French words in Latin letters)
+            self.proc.stdin.write(json.dumps({"audio": tmp, "language": "fr" if language == "fr" else None}) + "\n")
+            self.proc.stdin.flush()
+            while True:
+                msg = self._read()
+                if "progress" in msg:
+                    if progress:
+                        progress(msg["progress"])
+                    continue
+                res = msg["result"]
+                break
+        finally:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+        segments = [Segment(s, e, collapse_repeats(t)) for s, e, t in res["segments"]]
+        text = "\n".join(s.text for s in segments)
+        if language:
+            lang = language
+        else:                    # automatic: French only when there is almost no Arabic script (Darija
+            # with many French terms still has Arabic words, and "fr" would make Whisper translate them)
+            ar, la = len(ARABIC_RE.findall(text)), len(LATIN_RE.findall(text))
+            lang = "fr" if la and ar < 0.05 * (ar + la) else "ar"
+        return Result(engine=self.name, text=text, segments=segments, seconds=time.perf_counter() - t0,
+                      audio_seconds=len(audio) / SAMPLE_RATE, language=lang, info={"fallbacks": res.get("fallbacks", 0)})
+
+    def unload(self) -> None:
+        try:
+            self.proc.stdin.write(json.dumps({"cmd": "quit"}) + "\n")
+            self.proc.stdin.flush()
+            self.proc.wait(timeout=20)
+        except Exception:
+            self.proc.kill()
+        finally:
+            self._logf.close()
+
+
 _REPEAT = re.compile(r"(?<!\S)((?:\S+\s+){0,3}?\S+)(?:\s+\1(?!\S)){2,}")
 
 
@@ -339,16 +502,20 @@ _current: _Engine | None = None
 
 def get_engine(name: str) -> _Engine:
     global _current
-    if _current is not None and _current.name == name:
+    if _current is not None and _current.name == name and getattr(_current, "alive", lambda: True)():
         return _current
     if name not in ENGINES or not os.path.isdir(ENGINES[name]["model"]):
         _add_finetuned()                     # the model may have been unzipped while the app was running
     if name not in ENGINES:
         raise RuntimeError(MISSING_MODEL if name == PRODUCT_DEFAULT else f"Model {name} is not installed.")
+    if name == COHERE_ENGINE and name not in available_engines():
+        raise RuntimeError(next(m["why"] for m in models_info() if m["id"] == "cohere"))
     release()
     spec = ENGINES[name]
     print(f"Loading {name} ...")
-    _current = WhisperEngine(name, spec["model"]) if spec["kind"] == "whisper" else QwenEngine(name, spec["model"])
+    kind = spec["kind"]
+    _current = (WhisperEngine(name, spec["model"]) if kind == "whisper" else CohereEngine(name, spec)
+                if kind == "cohere" else QwenEngine(name, spec["model"]))
     return _current
 
 
